@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -418,12 +418,19 @@ function ExpenseForm({
     initial ? String(initial.amount) : "",
   );
   const [memo, setMemo] = useState(initial?.memo ?? "");
-  const [walletId, setWalletId] = useState<string>(() => {
-    if (initial) return initial.walletId ?? "";
+  // 新しく記録するときは、前回財布払いに使った財布を選んでおく（無ければ最初の財布）
+  const defaultWallet = () => {
     let last = "";
     try { last = localStorage.getItem(LAST_WALLET_KEY) ?? ""; } catch { /* noop */ }
-    return wallets.some((w) => w.id === last) ? last : "";
-  });
+    return wallets.some((w) => w.id === last) ? last : (wallets[0]?.id ?? "");
+  };
+  const [walletId, setWalletId] = useState<string>(() => (initial ? initial.walletId ?? "" : defaultWallet()));
+  // 財布の一覧が後から読み込まれた場合も、まだ触っていなければ既定の財布を入れる
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (!initial && !touched && !walletId && wallets.length) setWalletId(defaultWallet());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallets]);
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
@@ -446,7 +453,8 @@ function ExpenseForm({
             memo: memo.trim(),
           }),
     onSuccess: () => {
-      try { localStorage.setItem(LAST_WALLET_KEY, walletId); } catch { /* noop */ }
+      // 「財布なし」で記録したときは覚えている財布を消さない
+      if (walletId) { try { localStorage.setItem(LAST_WALLET_KEY, walletId); } catch { /* noop */ } }
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
       queryClient.invalidateQueries({ queryKey: ["wallets"] });
       onClose();
@@ -522,7 +530,7 @@ function ExpenseForm({
       {(wallets.length > 0 || initial?.walletId) && (
         <>
           <label className={labelCls} htmlFor="exp-wallet">支払った財布</label>
-          <select id="exp-wallet" className={inputCls} value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+          <select id="exp-wallet" className={inputCls} value={walletId} onChange={(e) => { setTouched(true); setWalletId(e.target.value); }}>
             <option value="">財布なし（家計簿だけに記録）</option>
             {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}（残高 {yen(w.balance)}）</option>)}
           </select>
