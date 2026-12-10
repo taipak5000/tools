@@ -40,6 +40,7 @@ export function App() {
   const [view, setView] = useState<View>({ kind: "tab", tab: "home" });
   const [diaryDate, setDiaryDate] = useState<string>(todayStr());
   const [menuOpen, setMenuOpen] = useState(false);
+  const queryClient = useQueryClient();
   const [toolRoute, setToolRoute] = useState(parseHash);
   const [ownBar, setOwnBar] = useState<Record<string, boolean>>({});
   const tool = toolRoute.tool;
@@ -61,11 +62,12 @@ export function App() {
     else setToolRoute({ tool: id, sub: "" });
   };
   const closeTool = () => {
+    // きろくカレンダーなどで書き換えた内容を、こちらの画面でも読み直す
+    void queryClient.invalidateQueries({ queryKey: ["kiroku"] });
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     setToolRoute({ tool: null, sub: "" });
   };
   // お小遣い帳（別画面）で記録が変わったら、家計簿の表示も更新する
-  const queryClient = useQueryClient();
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== "okozukai.v1") return;
@@ -255,6 +257,7 @@ export function App() {
             settings={settings}
             date={diaryDate}
             setDate={setDiaryDate}
+            openTool={openTool}
           />
         ) : view.tab === "budget" ? (
           <BudgetView settings={settings} openTool={openTool} />

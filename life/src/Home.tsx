@@ -20,6 +20,7 @@ Sparkles,
 Wallet,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
+import { MedChecks, useKirokuDay } from "./Kiroku";
 import {
 RoomScene,
 SCENE_OPTIONS,
@@ -312,6 +313,8 @@ export function HomeView({
         </button>
       </section>
 
+      <TodayMeds date={today} accent={accent} />
+
       {/* upcoming schedules */}
       <section>
         <h2 className="font-dot text-base mb-2 px-1" style={{ color: accent }}>
@@ -551,5 +554,21 @@ function HomeDayEditor({
         保存する
       </PrimaryButton>
     </Sheet>
+  );
+}
+
+// きろくカレンダーに薬が登録されているときだけ、今日の服薬チェックを出す
+function TodayMeds({ date, accent }: { date: string; accent: string }) {
+  const q = useKirokuDay(date);
+  if (!q.data || q.data.meds.length === 0) return null;
+  return (
+    <section>
+      <h2 className="font-dot text-base mb-2 px-1" style={{ color: accent }}>
+        今日のお薬
+      </h2>
+      <div className="hub-card p-4">
+        <MedChecks date={date} compact />
+      </div>
+    </section>
   );
 }

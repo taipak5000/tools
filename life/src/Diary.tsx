@@ -8,6 +8,7 @@ Plus,
 Trash2,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
+import { KirokuTab } from "./Kiroku";
 import {
 ErrorNote,
 FIELDS,
@@ -25,7 +26,7 @@ type DayData = ApiResponse<typeof api, "getDay">;
 type ScheduleItem = DayData["schedules"][number];
 type RecordItem = DayData["records"][number];
 
-type DiaryTab = "records" | "journal" | "schedule" | "health" | "list";
+type DiaryTab = "records" | "kiroku" | "journal" | "schedule" | "health" | "list";
 
 const MOODS = ["とてもよい", "よい", "ふつう", "つかれた", "わるい"];
 
@@ -33,10 +34,12 @@ export function DiaryView({
   settings,
   date,
   setDate,
+  openTool,
 }: {
   settings: Settings;
   date: string;
   setDate: (d: string) => void;
+  openTool: (id: string) => void;
 }) {
   const accent = settings.colorDiary;
   const [tab, setTab] = useState<DiaryTab>("records");
@@ -49,6 +52,7 @@ export function DiaryView({
 
   const tabs: { key: DiaryTab; label: string }[] = [
     { key: "records", label: "記録" },
+    { key: "kiroku", label: "お薬・メモ" },
     { key: "journal", label: "ジャーナル" },
     { key: "schedule", label: "予定" },
     { key: "health", label: "健康" },
@@ -127,6 +131,9 @@ export function DiaryView({
       )}
       {day && tab === "journal" && (
         <JournalTab day={day} date={date} accent={accent} />
+      )}
+      {tab === "kiroku" && (
+        <KirokuTab date={date} accent={accent} openTool={openTool} />
       )}
       {day && tab === "schedule" && (
         <ScheduleTab day={day} date={date} accent={accent} setDate={setDate} />
