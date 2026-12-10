@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Shippori+Mincho:wght@500;700&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+@source "./";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+
+  --font-body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --font-dot: "DotGothic16", "Zen Maru Gothic", sans-serif;
+  --font-mincho: "Shippori Mincho", "Hiragino Mincho ProN", serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #dde5ee;
+  --bg-dot: #cfdae8;
+  --surface: #ffffff;
+  --surface-soft: #f2f5f9;
+  --text: #43484f;
+  --text-strong: #2f3338;
+  --dim: #8a93a0;
+  --border: #d5dde7;
+  --accent: #7d9bb5;
+  --on-accent: #ffffff;
+  --pill: #eef1f5;
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-soft);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+  body {
+    font-family: var(--font-body);
+  }
+}
+
+.font-dot {
+  font-family: var(--font-dot);
+}
+.font-mincho {
+  font-family: var(--font-mincho);
+}
+
+/* dotted paper texture for Home / Budget */
+.dot-paper {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--bg-dot) 1.6px, transparent 1.7px);
+  background-size: 18px 18px;
+}
+
+/* whistled music notes drifting up in the morning banner scene */
+@keyframes note-float {
+  0%, 100% { transform: translateY(0); opacity: 0.8; }
+  50% { transform: translateY(-4px); opacity: 1; }
+}
+.note-float {
+  animation: note-float 3.2s ease-in-out infinite;
+}
+/* sleeping "Zzz" marks drifting up in the night banner scene */
+@keyframes zzz-float {
+  0%, 100% { transform: translateY(0); opacity: 0.75; }
+  50% { transform: translateY(-5px); opacity: 1; }
+}
+.zzz-float {
+  animation: zzz-float 3.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-float, .zzz-float {
+    animation: none;
+  }
+}
+
+/* soft card used across the hub */
+.hub-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: 0 3px 10px rgba(90, 110, 135, 0.10);
+}

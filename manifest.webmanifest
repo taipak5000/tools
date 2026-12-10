@@ -1,13 +1,21 @@
 {
-  "name": "ツール",
-  "short_name": "ツール",
+  "name": "マイライフホーム",
+  "short_name": "ライフ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F2F2F7",
-  "theme_color": "#F2F2F7",
+  "background_color": "#dde5ee",
+  "theme_color": "#dde5ee",
   "icons": [
-    { "src": "icons/grid-blue-180.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "icons/grid-blue-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "life/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "life/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

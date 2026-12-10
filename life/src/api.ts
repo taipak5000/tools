@@ -1,0 +1,388 @@
+// マイライフホームのデータ層（端末内保存版）。
+// 元はサーバーアクション＋SQLiteだったものを、同じ関数名・同じ戻り値のまま
+// ブラウザの IndexedDB に置き換えている。画面側のコードは元のまま動く。
+// データベース名 "mairaihuhomu" は、ハブの「バックアップ」で他のツールと一緒に書き出される。
+
+export type BirdColor = "normal" | "lutino" | "whiteface";
+export type NoteKindT = "list" | "review" | "travel" | "attendance";
+
+export type SettingsOut = {
+  charName: string;
+  charStatus: string;
+  greeting: string;
+  birdColor: BirdColor;
+  snsName: string;
+  profileIntro: string;
+  avatarUrl: string | null;
+  colorHome: string;
+  colorSns: string;
+  colorDiary: string;
+  colorBudget: string;
+};
+
+type Row = { id: number } & Record<string, unknown>;
+type Ok = { ok: true };
+const OK: Ok = { ok: true };
+
+const DEFAULTS: Record<string, string> = {
+  charName: "オカメちゃん",
+  charStatus: "ごきげんだよ",
+  greeting: "おはよう♪　今日もいっしょに過ごそうね。",
+  birdColor: "normal",
+  snsName: "マイッター",
+  profileIntro: "",
+  avatarKey: "",
+  colorHome: "#7d9bb5",
+  colorSns: "#6aa6c9",
+  colorDiary: "#8a7ba6",
+  colorBudget: "#b57d88",
+};
+
+// ---------- IndexedDB ----------
+const DB_NAME = "mairaihuhomu";
+const TABLES = [
+  "settings", "homeDays", "posts", "bookmarks", "schedules",
+  "dayRecords", "diaryEntries", "healthRecords", "expenses", "notes",
+] as const;
+type TableName = (typeof TABLES)[number];
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+function openDb(): Promise<IDBDatabase> {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains("tables")) db.createObjectStore("tables");
+        if (!db.objectStoreNames.contains("blobs")) db.createObjectStore("blobs");
+      };
+      r.onsuccess = () => {
+        const db = r.result;
+        // バックアップ復元などで別の場所から削除されるときは閉じて譲る
+        db.onversionchange = () => { db.close(); dbPromise = null; cache = null; };
+        resolve(db);
+      };
+      r.onerror = () => reject(r.error);
+    });
+  }
+  return dbPromise;
+}
+function idb<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
+  return openDb().then((db) => new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(req.result as T);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+
+type TableData = { rows: Row[]; nextId: number };
+let cache: Map<TableName, TableData> | null = null;
+
+async function table(name: TableName): Promise<TableData> {
+  if (!cache) cache = new Map();
+  let t = cache.get(name);
+  if (!t) {
+    const stored = await idb<TableData | undefined>("tables", "readonly", (s) => s.get(name));
+    t = stored ?? { rows: [], nextId: 1 };
+    cache.set(name, t);
+  }
+  return t;
+}
+async function save(name: TableName): Promise<void> {
+  const t = await table(name);
+  await idb("tables", "readwrite", (s) => s.put(t, name));
+}
+async function insert(name: TableName, values: Record<string, unknown>): Promise<number> {
+  const t = await table(name);
+  const id = t.nextId++;
+  t.rows.push({ ...values, id });
+  await save(name);
+  return id;
+}
+async function update(name: TableName, id: number, values: Record<string, unknown>): Promise<void> {
+  const t = await table(name);
+  const row = t.rows.find((r) => r.id === id);
+  if (row) Object.assign(row, values);
+  await save(name);
+}
+async function remove(name: TableName, id: number): Promise<void> {
+  const t = await table(name);
+  t.rows = t.rows.filter((r) => r.id !== id);
+  await save(name);
+}
+async function upsertBy(name: TableName, field: string, value: string, values: Record<string, unknown>): Promise<void> {
+  const t = await table(name);
+  const row = t.rows.find((r) => r[field] === value);
+  if (row) { Object.assign(row, values); await save(name); }
+  else await insert(name, { [field]: value, ...values });
+}
+async function rows<T>(name: TableName): Promise<(T & Row)[]> {
+  return (await table(name)).rows.slice() as (T & Row)[];
+}
+
+const cmp = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+const nowIso = () => new Date().toISOString();
+
+// ---------- 画像（Blob） ----------
+const urlCache = new Map<string, string>();
+async function blobUrl(key: string | null | undefined): Promise<string | null> {
+  if (!key) return null;
+  const hit = urlCache.get(key);
+  if (hit) return hit;
+  const blob = await idb<Blob | undefined>("blobs", "readonly", (s) => s.get(key));
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob);
+  urlCache.set(key, url);
+  return url;
+}
+async function storeImage(dataBase64: string, mimeType: string): Promise<string> {
+  const key = `img/${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const bin = atob(dataBase64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  await idb("blobs", "readwrite", (s) => s.put(new Blob([bytes], { type: mimeType }), key));
+  return key;
+}
+
+// ---------- 設定 ----------
+async function loadSettings(): Promise<SettingsOut> {
+  const map = new Map((await rows<{ key: string; value: string }>("settings")).map((r) => [r.key, r.value]));
+  const get = (k: string) => map.get(k) ?? DEFAULTS[k] ?? "";
+  const b = get("birdColor");
+  return {
+    charName: get("charName"),
+    charStatus: get("charStatus"),
+    greeting: get("greeting"),
+    birdColor: b === "lutino" || b === "whiteface" ? b : "normal",
+    snsName: get("snsName"),
+    profileIntro: get("profileIntro"),
+    avatarUrl: await blobUrl(get("avatarKey")),
+    colorHome: get("colorHome"),
+    colorSns: get("colorSns"),
+    colorDiary: get("colorDiary"),
+    colorBudget: get("colorBudget"),
+  };
+}
+async function setSetting(key: string, value: string) {
+  await upsertBy("settings", "key", key, { value });
+}
+
+type Upload = { dataBase64: string; mimeType: string };
+type Schedule = { id: number; date: string; time: string; title: string };
+type DayRecord = { id: number; date: string; timeLabel: string; text: string };
+type Post = { id: number; body: string; imageUrl: string | null; starred: boolean; createdAt: string };
+type Bookmark = { id: number; title: string; url: string; genre: string; imageUrl: string | null; createdAt: string };
+type Expense = { id: number; date: string; category: string; amount: number; memo: string };
+type Note = { id: number; kind: NoteKindT; title: string; body: string; createdAt: string; updatedAt: string };
+
+const sched = (r: Row): Schedule => ({ id: r.id, date: String(r.date), time: String(r.time ?? ""), title: String(r.title) });
+
+export const api = {
+  // ---------- settings ----------
+  async getSettings(_: Record<string, never>): Promise<SettingsOut> {
+    return loadSettings();
+  },
+  async updateSettings(args: Partial<Omit<SettingsOut, "avatarUrl">>): Promise<SettingsOut> {
+    for (const [k, v] of Object.entries(args)) if (typeof v === "string") await setSetting(k, v.trim());
+    return loadSettings();
+  },
+  async setAvatar(args: Upload): Promise<{ avatarUrl: string }> {
+    const key = await storeImage(args.dataBase64, args.mimeType);
+    await setSetting("avatarKey", key);
+    return { avatarUrl: (await blobUrl(key)) ?? "" };
+  },
+  async removeAvatar(_: Record<string, never>): Promise<Ok> {
+    await setSetting("avatarKey", "");
+    return OK;
+  },
+
+  // ---------- home ----------
+  async getHomeDay(args: { date: string }) {
+    const r = (await rows<{ date: string; weather: string; outfit: string; tickets: number; steps: number }>("homeDays")).find((x) => x.date === args.date);
+    return { date: args.date, weather: r?.weather ?? "", outfit: r?.outfit ?? "", tickets: r?.tickets ?? 0, steps: r?.steps ?? 0 };
+  },
+  async saveHomeDay(args: { date: string; weather: string; outfit: string; tickets: number; steps: number }): Promise<Ok> {
+    const { date, ...rest } = args;
+    await upsertBy("homeDays", "date", date, rest);
+    return OK;
+  },
+
+  // ---------- schedules ----------
+  async listSchedules(args: { from: string; to: string }): Promise<{ schedules: Schedule[] }> {
+    const list = (await rows<Schedule>("schedules"))
+      .filter((r) => r.date >= args.from && r.date <= args.to)
+      .sort((a, b) => cmp(a.date, b.date) || cmp(a.time, b.time) || a.id - b.id);
+    return { schedules: list.map(sched) };
+  },
+  async addSchedule(args: { date: string; time?: string; title: string }): Promise<{ id: number }> {
+    return { id: await insert("schedules", { date: args.date, time: (args.time ?? "").trim(), title: args.title.trim(), createdAt: nowIso() }) };
+  },
+  async updateSchedule(args: { id: number; date: string; time: string; title: string }): Promise<Ok> {
+    await update("schedules", args.id, { date: args.date, time: args.time.trim(), title: args.title.trim() });
+    return OK;
+  },
+  async deleteSchedule(args: { id: number }): Promise<Ok> {
+    await remove("schedules", args.id);
+    return OK;
+  },
+
+  // ---------- diary ----------
+  async getDay(args: { date: string }) {
+    const d = args.date;
+    const schedules = (await rows<Schedule>("schedules")).filter((r) => r.date === d).sort((a, b) => cmp(a.time, b.time) || a.id - b.id).map(sched);
+    const records: DayRecord[] = (await rows<DayRecord>("dayRecords")).filter((r) => r.date === d)
+      .sort((a, b) => cmp(a.timeLabel, b.timeLabel) || a.id - b.id)
+      .map((r) => ({ id: r.id, date: r.date, timeLabel: r.timeLabel, text: r.text }));
+    const diary = (await rows<{ date: string; mood: string; body: string; weather: string }>("diaryEntries")).find((r) => r.date === d);
+    const health = (await rows<{ date: string; weight: number | null; steps: number | null }>("healthRecords")).find((r) => r.date === d);
+    return {
+      date: d,
+      schedules,
+      records,
+      diary: diary ? { mood: diary.mood, body: diary.body, weather: diary.weather } : null,
+      health: health ? { weight: health.weight ?? null, steps: health.steps ?? null } : null,
+    };
+  },
+  async addRecord(args: { date: string; timeLabel?: string; text: string }): Promise<{ id: number }> {
+    return { id: await insert("dayRecords", { date: args.date, timeLabel: (args.timeLabel ?? "").trim(), text: args.text.trim(), createdAt: nowIso() }) };
+  },
+  async updateRecord(args: { id: number; timeLabel: string; text: string }): Promise<Ok> {
+    await update("dayRecords", args.id, { timeLabel: args.timeLabel.trim(), text: args.text.trim() });
+    return OK;
+  },
+  async deleteRecord(args: { id: number }): Promise<Ok> {
+    await remove("dayRecords", args.id);
+    return OK;
+  },
+  async saveDiary(args: { date: string; mood: string; body: string; weather: string }): Promise<Ok> {
+    await upsertBy("diaryEntries", "date", args.date, { mood: args.mood.trim(), body: args.body.trim(), weather: args.weather.trim(), updatedAt: nowIso() });
+    return OK;
+  },
+  async listDiaryDates(args: { limit?: number }) {
+    const list = (await rows<{ date: string; mood: string; body: string }>("diaryEntries"))
+      .sort((a, b) => cmp(b.date, a.date)).slice(0, args.limit ?? 60)
+      .filter((r) => r.body.trim().length > 0 || r.mood.length > 0);
+    return { entries: list.map((r) => ({ date: r.date, mood: r.mood, preview: r.body.slice(0, 60) })) };
+  },
+  async saveHealth(args: { date: string; weight: number | null; steps: number | null }): Promise<Ok> {
+    await upsertBy("healthRecords", "date", args.date, { weight: args.weight, steps: args.steps, updatedAt: nowIso() });
+    return OK;
+  },
+  async listHealth(args: { limit?: number }) {
+    const list = (await rows<{ date: string; weight: number | null; steps: number | null }>("healthRecords"))
+      .sort((a, b) => cmp(b.date, a.date)).slice(0, args.limit ?? 30);
+    return { records: list.map((r) => ({ date: r.date, weight: r.weight ?? null, steps: r.steps ?? null })) };
+  },
+
+  // ---------- SNS ----------
+  async uploadImage(args: Upload): Promise<{ key: string; url: string }> {
+    const key = await storeImage(args.dataBase64, args.mimeType);
+    return { key, url: (await blobUrl(key)) ?? "" };
+  },
+  async listPosts(args: { limit?: number }): Promise<{ posts: Post[] }> {
+    const list = (await rows<{ body: string; imageKey: string | null; imageUrl: string | null; starred: number; createdAt: string }>("posts"))
+      .sort((a, b) => b.id - a.id).slice(0, args.limit ?? 50);
+    const posts = await Promise.all(list.map(async (r) => ({
+      id: r.id, body: r.body,
+      imageUrl: r.imageKey ? await blobUrl(r.imageKey) : r.imageUrl ?? null,
+      starred: r.starred === 1, createdAt: r.createdAt,
+    })));
+    return { posts };
+  },
+  async addPost(args: { body: string; imageKey?: string | null; imageUrl?: string | null }): Promise<{ id: number }> {
+    return { id: await insert("posts", { body: args.body.trim(), imageKey: args.imageKey ?? null, imageUrl: args.imageUrl ?? null, starred: 0, createdAt: nowIso() }) };
+  },
+  async updatePost(args: { id: number; body: string }): Promise<Ok> {
+    await update("posts", args.id, { body: args.body.trim() });
+    return OK;
+  },
+  async togglePostStar(args: { id: number }): Promise<{ starred: boolean }> {
+    const r = (await rows<{ starred: number }>("posts")).find((x) => x.id === args.id);
+    if (!r) throw new Error("投稿が見つかりません");
+    const next = r.starred === 1 ? 0 : 1;
+    await update("posts", args.id, { starred: next });
+    return { starred: next === 1 };
+  },
+  async deletePost(args: { id: number }): Promise<Ok> {
+    await remove("posts", args.id);
+    return OK;
+  },
+  async listPostImages(args: { limit?: number }) {
+    const list = (await rows<{ imageKey: string | null; imageUrl: string | null; createdAt: string }>("posts"))
+      .sort((a, b) => b.id - a.id).slice(0, args.limit ?? 120).filter((r) => r.imageKey || r.imageUrl);
+    const images = await Promise.all(list.map(async (r) => ({
+      postId: r.id,
+      imageUrl: (r.imageKey ? await blobUrl(r.imageKey) : r.imageUrl) ?? "",
+      createdAt: r.createdAt,
+    })));
+    return { images: images.filter((i) => i.imageUrl) };
+  },
+  async listBookmarks(args: { query?: string; genre?: string }): Promise<{ bookmarks: Bookmark[] }> {
+    const q = (args.query ?? "").trim().toLowerCase();
+    const g = (args.genre ?? "").trim();
+    const list = (await rows<{ title: string; url: string; genre: string; imageKey: string | null; createdAt: string }>("bookmarks"))
+      .filter((r) => (!g || r.genre === g) && (!q || r.title.toLowerCase().includes(q)))
+      .sort((a, b) => b.id - a.id).slice(0, 300);
+    const bookmarks = await Promise.all(list.map(async (r) => ({
+      id: r.id, title: r.title, url: r.url, genre: r.genre,
+      imageUrl: await blobUrl(r.imageKey), createdAt: r.createdAt,
+    })));
+    return { bookmarks };
+  },
+  async addBookmark(args: { title: string; url: string; genre: string; imageKey?: string | null }): Promise<{ id: number }> {
+    return { id: await insert("bookmarks", { title: args.title.trim(), url: args.url.trim(), genre: args.genre.trim(), imageKey: args.imageKey ?? null, createdAt: nowIso() }) };
+  },
+  async updateBookmark(args: { id: number; title: string; url: string; genre: string }): Promise<Ok> {
+    await update("bookmarks", args.id, { title: args.title.trim(), url: args.url.trim(), genre: args.genre.trim() });
+    return OK;
+  },
+  async deleteBookmark(args: { id: number }): Promise<Ok> {
+    await remove("bookmarks", args.id);
+    return OK;
+  },
+
+  // ---------- budget ----------
+  async listExpenses(args: { month: string }): Promise<{ expenses: Expense[] }> {
+    const list = (await rows<Expense>("expenses"))
+      .filter((r) => r.date.startsWith(args.month + "-"))
+      .sort((a, b) => cmp(a.date, b.date) || a.id - b.id);
+    return { expenses: list.map((r) => ({ id: r.id, date: r.date, category: r.category, amount: r.amount, memo: r.memo })) };
+  },
+  async addExpense(args: { date: string; category: string; amount: number; memo?: string }): Promise<{ id: number }> {
+    if (!(args.amount >= 1)) throw new Error("金額を入れてください");
+    return { id: await insert("expenses", { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: (args.memo ?? "").trim(), createdAt: nowIso() }) };
+  },
+  async updateExpense(args: { id: number; date: string; category: string; amount: number; memo: string }): Promise<Ok> {
+    if (!(args.amount >= 1)) throw new Error("金額を入れてください");
+    await update("expenses", args.id, { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: args.memo.trim() });
+    return OK;
+  },
+  async deleteExpense(args: { id: number }): Promise<Ok> {
+    await remove("expenses", args.id);
+    return OK;
+  },
+
+  // ---------- notes ----------
+  async listNotes(args: { kind: NoteKindT }): Promise<{ notes: Note[] }> {
+    const list = (await rows<Note>("notes")).filter((r) => r.kind === args.kind).sort((a, b) => b.id - a.id).slice(0, 300);
+    return { notes: list.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, createdAt: r.createdAt, updatedAt: r.updatedAt })) };
+  },
+  async addNote(args: { kind: NoteKindT; title: string; body?: string }): Promise<{ id: number }> {
+    const t = nowIso();
+    return { id: await insert("notes", { kind: args.kind, title: args.title.trim(), body: (args.body ?? "").trim(), createdAt: t, updatedAt: t }) };
+  },
+  async updateNote(args: { id: number; title: string; body: string }): Promise<Ok> {
+    await update("notes", args.id, { title: args.title.trim(), body: args.body.trim(), updatedAt: nowIso() });
+    return OK;
+  },
+  async deleteNote(args: { id: number }): Promise<Ok> {
+    await remove("notes", args.id);
+    return OK;
+  },
+};
+
+type Api = typeof api;
+export type ApiResponse<_A, K extends keyof Api> = Awaited<ReturnType<Api[K]>>;
+export type ApiRequest<_A, K extends keyof Api> = Parameters<Api[K]>[0];
