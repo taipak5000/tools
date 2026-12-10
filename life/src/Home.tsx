@@ -22,6 +22,7 @@ Wallet,
 import { api, type ApiResponse } from "./api";
 import { MedChecks, useKirokuDay } from "./Kiroku";
 import { PeopleSection } from "./People";
+import { TimerCard } from "./Timer";
 import {
 RoomScene,
 SCENE_OPTIONS,
@@ -314,6 +315,7 @@ export function HomeView({
         </button>
       </section>
 
+      <TimerCard accent={accent} openTool={openTool} />
       <TodayMeds date={today} accent={accent} />
 
       {/* upcoming schedules */}

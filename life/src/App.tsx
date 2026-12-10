@@ -18,6 +18,7 @@ import { DiaryView } from "./Diary";
 import { BudgetView } from "./Budget";
 import { MoreView } from "./More";
 import { NOTE_META, NotesView } from "./Notes";
+import { anyTimerRunning } from "./Timer";
 import { TOOL_ALIAS, ToolFrames, ToolsView, toolById } from "./Tools";
 
 // URL の #/ツール名 で、以前のハブと同じように各ツールを直接開ける
@@ -57,9 +58,10 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // id は "files/upscale" のように画面の中のタブまで指定できる
   const openTool = (id: string) => {
     if (location.hash !== "#/" + id) location.hash = "#/" + id;
-    else setToolRoute({ tool: id, sub: "" });
+    else setToolRoute(parseHash());
   };
   const closeTool = () => {
     // きろくカレンダーなどで書き換えた内容を、こちらの画面でも読み直す
@@ -272,6 +274,7 @@ export function App() {
 
       <ToolFrames
         current={tool}
+        preload={anyTimerRunning() ? ["teiki-oshirase"] : []}
         sub={toolRoute.sub}
         ownBar={ownBar}
         onOwnBar={onOwnBar}

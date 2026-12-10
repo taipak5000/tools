@@ -44,17 +44,20 @@ export function ToolIcon({ tool, size = 40 }: { tool: ToolDef; size?: number }) 
 export function ToolFrames({
   current,
   sub,
+  preload,
   ownBar,
   onOwnBar,
   onOpenMenu,
 }: {
   current: string | null;
   sub: string;
+  /** 開いていなくても裏で起動しておくツール（動作中の配布タイマーのチャイム・通知を止めないため） */
+  preload: string[];
   ownBar: Record<string, boolean>;
   onOwnBar: (id: string) => void;
   onOpenMenu: () => void;
 }) {
-  const [opened, setOpened] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[]>(() => [...preload]);
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const mobile = typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)") : null;
 
@@ -104,6 +107,7 @@ export function ToolFrames({
           key={id}
           ref={(el) => { frames.current[id] = el; }}
           src={`${id}/${id === current && sub ? "#" + sub : ""}`}
+          aria-hidden={id !== current}
           title={toolById(id)?.name ?? id}
           allow="clipboard-read; clipboard-write; fullscreen"
           hidden={id !== current}

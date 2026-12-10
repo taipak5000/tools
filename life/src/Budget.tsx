@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { api, type ApiResponse } from "./api";
+import { OtokuCard } from "./Otoku";
 import {
 ErrorNote,
 FIELDS,
@@ -289,6 +290,8 @@ export function BudgetView({ settings, openTool }: { settings: Settings; openToo
           )}
         </div>
       </section>
+
+      <OtokuCard accent={accent} openTool={openTool} />
 
       {/* selected day breakdown */}
       <section className="hub-card p-4">

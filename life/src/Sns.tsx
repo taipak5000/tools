@@ -69,7 +69,23 @@ export function SnsView({ settings, openTool }: { settings: Settings; openTool: 
       </div>
 
       {tab === "timeline" && <Timeline settings={settings} />}
-      {tab === "images" && <ImageGrid accent={accent} />}
+      {tab === "images" && (
+        <>
+          <div className="flex gap-1.5 mb-3 overflow-x-auto">
+            {[
+              { to: "files/upscale", label: "画像サイズ拡大" },
+              { to: "files/png", label: "PNG・ZIP変換" },
+              { to: "files/pdf", label: "PDF結合" },
+            ].map((f) => (
+              <button key={f.to} type="button" onClick={() => openTool(f.to)}
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold bg-[var(--surface)] border border-[var(--border)] text-[var(--dim)]">
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <ImageGrid accent={accent} />
+        </>
+      )}
       {tab === "bookmarks" && <Bookmarks accent={accent} openTool={openTool} />}
       {tab === "profile" && <Profile settings={settings} />}
     </div>
