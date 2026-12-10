@@ -174,7 +174,70 @@ type Schedule = { id: number; date: string; time: string; title: string };
 type DayRecord = { id: number; date: string; timeLabel: string; text: string };
 type Post = { id: number; body: string; imageUrl: string | null; starred: boolean; createdAt: string };
 type Bookmark = { id: number; title: string; url: string; genre: string; imageUrl: string | null; createdAt: string };
-type Expense = { id: number; date: string; category: string; amount: number; memo: string };
+export type Expense = {
+  id: number; date: string; category: string; amount: number; memo: string;
+  /** お小遣い帳の財布から払った支出なら、その財布と記録のID */
+  walletId: string | null; walletName: string | null; txId: string | null;
+};
+
+// ---------- お小遣い帳（okozukai/ と同じ localStorage を直接読み書きする） ----------
+const OKO_KEY = "okozukai.v1";
+type OkoWallet = { id: string; name: string; color: string; inTotal: boolean; createdAt: string };
+type OkoTx = { id: string; walletId: string; amount: number; kind: "in" | "out" | "transfer" | "adjust"; memo?: string; at: string; categoryId?: string; transferId?: string };
+type OkoCat = { id: string; name: string; color: string };
+type OkoStore = { version?: number; wallets: OkoWallet[]; tx: OkoTx[]; categories: OkoCat[]; settings: Record<string, unknown> };
+const OKO_DEFAULT_CATS = ["食費", "おやつ・ジュース", "ゲーム", "本・マンガ", "交通費", "服・小物", "お小遣い", "プレゼント", "その他"];
+const OKO_PALETTE = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#00c7be", "#30b0c7", "#007aff", "#5856d6", "#af52de", "#ff2d55", "#a2845e", "#8e8e93", "#1c1c1e", "#6b8e23"];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function okoLoad(): OkoStore {
+  let data: Partial<OkoStore> = {};
+  try { data = JSON.parse(localStorage.getItem(OKO_KEY) || "{}") as Partial<OkoStore>; } catch { /* 壊れたデータは空扱い */ }
+  return {
+    wallets: Array.isArray(data.wallets) ? data.wallets : [],
+    tx: Array.isArray(data.tx) ? data.tx : [],
+    categories: Array.isArray(data.categories) ? data.categories
+      : OKO_DEFAULT_CATS.map((name, i) => ({ id: uid(), name, color: OKO_PALETTE[(i * 3) % OKO_PALETTE.length]! })),
+    settings: data.settings ?? {},
+  };
+}
+function okoSave(st: OkoStore) {
+  // お小遣い帳本体と同じ形で保存する。開いているお小遣い帳には storage イベントで反映される
+  localStorage.setItem(OKO_KEY, JSON.stringify({ version: 2, wallets: st.wallets, tx: st.tx, categories: st.categories, settings: st.settings, savedAt: new Date().toISOString() }));
+}
+function okoCategoryId(st: OkoStore, name: string): string {
+  const hit = st.categories.find((c) => c.name === name);
+  if (hit) return hit.id;
+  const c = { id: uid(), name, color: OKO_PALETTE[st.categories.length % OKO_PALETTE.length]! };
+  st.categories.push(c);
+  return c.id;
+}
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const localDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+// 日付だけの入力は、お小遣い帳では昼12時の記録として扱う（今日なら今の時刻）
+function dateToAt(date: string, prevAt?: string): string {
+  if (prevAt && localDate(prevAt) === date) return prevAt;
+  const [y, m, d] = date.split("-").map(Number);
+  const now = new Date();
+  const at = localDate(now.toISOString()) === date ? now : new Date(y!, m! - 1, d!, 12, 0, 0);
+  return at.toISOString();
+}
+function okoExpenses(month: string): Expense[] {
+  const st = okoLoad();
+  const out: Expense[] = [];
+  st.tx.forEach((t, i) => {
+    if (t.kind !== "out" || t.amount >= 0) return;
+    const date = localDate(t.at);
+    if (!date.startsWith(month + "-")) return;
+    const w = st.wallets.find((x) => x.id === t.walletId);
+    out.push({
+      id: -(i + 1), date, amount: -t.amount, memo: t.memo ?? "",
+      category: st.categories.find((c) => c.id === t.categoryId)?.name ?? "その他",
+      walletId: t.walletId, walletName: w?.name ?? "（削除された財布）", txId: t.id,
+    });
+  });
+  return out;
+}
 type Note = { id: number; kind: NoteKindT; title: string; body: string; createdAt: string; updatedAt: string };
 
 const sched = (r: Row): Schedule => ({ id: r.id, date: String(r.date), time: String(r.time ?? ""), title: String(r.title) });
@@ -345,22 +408,80 @@ export const api = {
 
   // ---------- budget ----------
   async listExpenses(args: { month: string }): Promise<{ expenses: Expense[] }> {
-    const list = (await rows<Expense>("expenses"))
+    const own: Expense[] = (await rows<Expense>("expenses"))
       .filter((r) => r.date.startsWith(args.month + "-"))
-      .sort((a, b) => cmp(a.date, b.date) || a.id - b.id);
-    return { expenses: list.map((r) => ({ id: r.id, date: r.date, category: r.category, amount: r.amount, memo: r.memo })) };
+      .map((r) => ({ id: r.id, date: r.date, category: r.category, amount: r.amount, memo: r.memo, walletId: null, walletName: null, txId: null }));
+    const list = [...own, ...okoExpenses(args.month)].sort((a, b) => cmp(a.date, b.date) || a.id - b.id);
+    return { expenses: list };
   },
-  async addExpense(args: { date: string; category: string; amount: number; memo?: string }): Promise<{ id: number }> {
+  async addExpense(args: { date: string; category: string; amount: number; memo?: string; walletId?: string | null }): Promise<{ id: number }> {
     if (!(args.amount >= 1)) throw new Error("金額を入れてください");
+    if (args.walletId) {
+      const st = okoLoad();
+      if (!st.wallets.some((w) => w.id === args.walletId)) throw new Error("財布が見つかりません");
+      st.tx.push({ id: uid(), walletId: args.walletId, amount: -Math.round(args.amount), kind: "out", memo: (args.memo ?? "").trim(), at: dateToAt(args.date), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
+      okoSave(st);
+      return { id: -1 };
+    }
     return { id: await insert("expenses", { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: (args.memo ?? "").trim(), createdAt: nowIso() }) };
   },
-  async updateExpense(args: { id: number; date: string; category: string; amount: number; memo: string }): Promise<Ok> {
+  async updateExpense(args: { id: number; txId?: string | null; date: string; category: string; amount: number; memo: string; walletId?: string | null }): Promise<Ok> {
     if (!(args.amount >= 1)) throw new Error("金額を入れてください");
+    const wallet = args.walletId ?? null;
+    if (args.txId) {
+      const st = okoLoad();
+      const t = st.tx.find((x) => x.id === args.txId);
+      if (!t) throw new Error("お小遣い帳の記録が見つかりません");
+      if (wallet) {
+        Object.assign(t, { walletId: wallet, amount: -Math.round(args.amount), memo: args.memo.trim(), at: dateToAt(args.date, t.at), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
+        okoSave(st);
+        return OK;
+      }
+      // 財布から「財布なし」に変えたら、お小遣い帳から家計簿だけの記録へ移す
+      st.tx = st.tx.filter((x) => x.id !== args.txId);
+      okoSave(st);
+      await insert("expenses", { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: args.memo.trim(), createdAt: nowIso() });
+      return OK;
+    }
+    if (wallet) {
+      await remove("expenses", args.id);
+      await api.addExpense({ ...args, walletId: wallet });
+      return OK;
+    }
     await update("expenses", args.id, { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: args.memo.trim() });
     return OK;
   },
-  async deleteExpense(args: { id: number }): Promise<Ok> {
+  async deleteExpense(args: { id: number; txId?: string | null }): Promise<Ok> {
+    if (args.txId) {
+      const st = okoLoad();
+      st.tx = st.tx.filter((x) => x.id !== args.txId);
+      okoSave(st);
+      return OK;
+    }
     await remove("expenses", args.id);
+    return OK;
+  },
+  /** お小遣い帳の財布と残高、今月の入出金 */
+  async listWallets(args: { month: string }) {
+    const st = okoLoad();
+    const wallets = st.wallets.map((w) => {
+      let inc = 0, exp = 0, balance = 0;
+      for (const t of st.tx) {
+        if (t.walletId !== w.id) continue;
+        balance += t.amount;
+        if (t.kind === "transfer" || t.kind === "adjust" || !localDate(t.at).startsWith(args.month + "-")) continue;
+        if (t.amount > 0) inc += t.amount; else exp -= t.amount;
+      }
+      return { id: w.id, name: w.name, color: w.color, inTotal: w.inTotal, balance, inc, exp };
+    });
+    return { wallets, total: wallets.filter((w) => w.inTotal).reduce((s2, w) => s2 + w.balance, 0) };
+  },
+  async addIncome(args: { walletId: string; date: string; amount: number; memo: string }): Promise<Ok> {
+    if (!(args.amount >= 1)) throw new Error("金額を入れてください");
+    const st = okoLoad();
+    if (!st.wallets.some((w) => w.id === args.walletId)) throw new Error("財布が見つかりません");
+    st.tx.push({ id: uid(), walletId: args.walletId, amount: Math.round(args.amount), kind: "in", memo: args.memo.trim(), at: dateToAt(args.date) });
+    okoSave(st);
     return OK;
   },
 

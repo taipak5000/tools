@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BookOpen,
 ChevronLeft,
@@ -64,6 +64,17 @@ export function App() {
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     setToolRoute({ tool: null, sub: "" });
   };
+  // お小遣い帳（別画面）で記録が変わったら、家計簿の表示も更新する
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "okozukai.v1") return;
+      void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      void queryClient.invalidateQueries({ queryKey: ["wallets"] });
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [queryClient]);
   const onOwnBar = useCallback((id: string) => setOwnBar((o) => (o[id] ? o : { ...o, [id]: true })), []);
   const onOpenMenu = useCallback(() => {
     closeTool();
@@ -246,7 +257,7 @@ export function App() {
             setDate={setDiaryDate}
           />
         ) : view.tab === "budget" ? (
-          <BudgetView settings={settings} />
+          <BudgetView settings={settings} openTool={openTool} />
         ) : view.tab === "tools" ? (
           <ToolsView openTool={openTool} accent={settings.colorHome} />
         ) : (
