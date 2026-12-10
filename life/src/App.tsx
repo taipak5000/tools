@@ -65,6 +65,7 @@ export function App() {
     // きろくカレンダーなどで書き換えた内容を、こちらの画面でも読み直す
     void queryClient.invalidateQueries({ queryKey: ["kiroku"] });
     void queryClient.invalidateQueries({ queryKey: ["meibo"] });
+    void queryClient.invalidateQueries({ queryKey: ["sitememo"] });
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     setToolRoute({ tool: null, sub: "" });
   };
@@ -252,7 +253,7 @@ export function App() {
             openTool={openTool}
           />
         ) : view.tab === "sns" ? (
-          <SnsView settings={settings} />
+          <SnsView settings={settings} openTool={openTool} />
         ) : view.tab === "diary" ? (
           <DiaryView
             settings={settings}

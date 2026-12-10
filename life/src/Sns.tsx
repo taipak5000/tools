@@ -9,6 +9,7 @@ Search,
 Star,
 Trash2,
 } from "lucide-react";
+import { SiteMemoSection } from "./SiteMemo";
 import { api, type ApiResponse } from "./api";
 import {
 Avatar,
@@ -31,7 +32,7 @@ type SnsTab = "profile" | "timeline" | "images" | "bookmarks";
 
 const GENRE_PRESETS = ["スポット", "レシピ", "趣味", "期間限定", "商品", "その他"];
 
-export function SnsView({ settings }: { settings: Settings }) {
+export function SnsView({ settings, openTool }: { settings: Settings; openTool: (id: string) => void }) {
   const [tab, setTab] = useState<SnsTab>("timeline");
   const accent = settings.colorSns;
 
@@ -69,7 +70,7 @@ export function SnsView({ settings }: { settings: Settings }) {
 
       {tab === "timeline" && <Timeline settings={settings} />}
       {tab === "images" && <ImageGrid accent={accent} />}
-      {tab === "bookmarks" && <Bookmarks accent={accent} />}
+      {tab === "bookmarks" && <Bookmarks accent={accent} openTool={openTool} />}
       {tab === "profile" && <Profile settings={settings} />}
     </div>
   );
@@ -410,7 +411,7 @@ function ImageGrid({ accent }: { accent: string }) {
 
 // ---------- bookmarks ----------
 
-function Bookmarks({ accent }: { accent: string }) {
+function Bookmarks({ accent, openTool }: { accent: string; openTool: (id: string) => void }) {
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState("");
   const [adding, setAdding] = useState(false);
@@ -577,6 +578,8 @@ function Bookmarks({ accent }: { accent: string }) {
           ))
         )}
       </div>
+
+      <SiteMemoSection query={query} accent={accent} openTool={openTool} />
 
       {adding && (
         <BookmarkForm accent={accent} onClose={() => setAdding(false)} />
