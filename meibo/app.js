@@ -59,8 +59,9 @@ const storage = {
   async open() {
     if (!('indexedDB' in window)) return null;
     return new Promise((resolve) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      // 版2：ストアの無い空のデータベースが残っていた場合も、ここで作り直す
+      const req = indexedDB.open(DB_NAME, 2);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE); };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
     });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { KIROKU_CHANGED } from "./kirokuStore";
+import { TOOL_CHANGED } from "./meiboStore";
 
 // 以前から使っているツール。各フォルダの index.html をそのまま iframe で開くので、
 // 保存データ（localStorage / IndexedDB）は今までと同じ場所のものが読まれる。
@@ -66,12 +66,15 @@ export function ToolFrames({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, sub]);
 
-  // こちらの画面できろくカレンダーのデータを書き換えたら、次に開いたとき読み込み直す
+  // こちらの画面でツールのデータ（きろくカレンダー・名簿）を書き換えたら、次に開いたとき読み込み直す
   const stale = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const mark = () => { if (opened.includes("kiroku-calendar")) stale.current.add("kiroku-calendar"); };
-    window.addEventListener(KIROKU_CHANGED, mark);
-    return () => window.removeEventListener(KIROKU_CHANGED, mark);
+    const mark = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (opened.includes(id)) stale.current.add(id);
+    };
+    window.addEventListener(TOOL_CHANGED, mark);
+    return () => window.removeEventListener(TOOL_CHANGED, mark);
   }, [opened]);
   useEffect(() => {
     if (current && stale.current.has(current)) {

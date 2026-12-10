@@ -31,6 +31,9 @@ function open(): Promise<IDBDatabase | null> {
     dbp = new Promise((resolve) => {
       // 版を指定せずに開く。まだ一度も使っていなければストアが無いので「データなし」として扱う
       const r = indexedDB.open(DB_NAME);
+      // まだ無いデータベースをこちらで作ってしまうと、本体側の初期化（ストア作成）が走らなくなる。
+      // 新規作成になりそうなときは取り消して「データなし」として扱う
+      r.onupgradeneeded = () => { r.transaction?.abort(); };
       r.onsuccess = () => {
         const db = r.result;
         db.onversionchange = () => { db.close(); dbp = null; };
@@ -38,6 +41,7 @@ function open(): Promise<IDBDatabase | null> {
         resolve(db);
       };
       r.onerror = () => { dbp = null; resolve(null); };
+      r.onblocked = () => { dbp = null; resolve(null); };
     });
   }
   return dbp;
@@ -169,5 +173,4 @@ function mediaUrl(id: number, blob: Blob) {
 }
 
 // 開いたままのきろくカレンダー画面に、こちらで書き換えたことを知らせる（次に表示するとき読み込み直す）
-export const KIROKU_CHANGED = "life:kiroku-changed";
-function notifyChanged() { window.dispatchEvent(new Event(KIROKU_CHANGED)); }
+function notifyChanged() { window.dispatchEvent(new CustomEvent("life:tool-changed", { detail: "kiroku-calendar" })); }

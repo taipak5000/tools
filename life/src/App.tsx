@@ -64,6 +64,7 @@ export function App() {
   const closeTool = () => {
     // きろくカレンダーなどで書き換えた内容を、こちらの画面でも読み直す
     void queryClient.invalidateQueries({ queryKey: ["kiroku"] });
+    void queryClient.invalidateQueries({ queryKey: ["meibo"] });
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     setToolRoute({ tool: null, sub: "" });
   };

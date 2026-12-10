@@ -21,6 +21,7 @@ Wallet,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { MedChecks, useKirokuDay } from "./Kiroku";
+import { PeopleSection } from "./People";
 import {
 RoomScene,
 SCENE_OPTIONS,
@@ -359,6 +360,8 @@ export function HomeView({
           )}
         </div>
       </section>
+
+      <PeopleSection accent={accent} openTool={openTool} />
 
       {/* outing grid */}
       <section>
