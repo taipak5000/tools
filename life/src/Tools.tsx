@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { TOOL_CHANGED } from "./meiboStore";
+import { importOkozukai, isOkozukaiExport, mergeOkozukai, readOko } from "./walletStore";
 
 // 以前から使っているツール。各フォルダの index.html をそのまま iframe で開くので、
 // 保存データ（localStorage / IndexedDB）は今までと同じ場所のものが読まれる。
@@ -205,11 +206,25 @@ export function ToolsView({ openTool, accent }: { openTool: (id: string) => void
   };
   const doImport = async (f: File) => {
     if (!window.ToolsBackup) return;
+    let data: unknown;
+    try { data = JSON.parse(await f.text()); } catch { setStatus("復元できませんでした：JSON のファイルではありません"); return; }
+    // 以前のお小遣い帳の書き出しファイルなら、全部を置き換えずに家計簿の記録へ足す
+    if (isOkozukaiExport(data)) {
+      try {
+        const { added } = mergeOkozukai(readOko(), data);
+        if (added.wallets + added.tx + added.categories === 0) { setStatus("このお小遣い帳のファイルの記録は、すべて家計簿に入っています。"); return; }
+        if (!confirm(`お小遣い帳のファイルです。財布 ${added.wallets}件・記録 ${added.tx}件を家計簿に追加します。今のデータはそのまま残ります。よろしいですか？`)) return;
+        const r = importOkozukai(data);
+        setStatus(`家計簿に財布 ${r.wallets}件・記録 ${r.tx}件を追加しました。`);
+      } catch (e) {
+        setStatus("読み込めませんでした：" + (e instanceof Error ? e.message : String(e)));
+      }
+      return;
+    }
     if (!confirm(`「${f.name}」の内容で、全データを置き換えます。今のデータは消えます。よろしいですか？`)) return;
     setBusy(true);
     setStatus("復元しています…");
     try {
-      const data = JSON.parse(await f.text());
       // 開いているツールがデータベースをつかんだままだと消せないので、ページごと閉じる
       document.querySelectorAll("iframe").forEach((el) => el.remove());
       await window.ToolsBackup.importAll(data);

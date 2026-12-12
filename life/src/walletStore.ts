@@ -18,6 +18,7 @@ export const PALETTE = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#00c7be", "
 const DEFAULT_CATS = ["食費", "おやつ・ジュース", "ゲーム", "本・マンガ", "交通費", "服・小物", "お小遣い", "プレゼント", "その他"];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+export function readOko(): OkoData { return read(); }
 function read(): OkoData {
   let data: Partial<OkoData> = {};
   try { data = JSON.parse(localStorage.getItem(OKO_KEY) || "{}") as Partial<OkoData>; } catch { /* 壊れたデータは空扱い */ }
@@ -159,3 +160,85 @@ export function moveCategory(id: string, dir: -1 | 1) {
   });
 }
 export function saveSetting(key: string, value: unknown) { change((d) => { d.settings[key] = value; }); }
+
+// ---------- 以前のお小遣い帳の書き出しファイルを取り込む ----------
+// お小遣い帳の「バックアップを書き出す」で保存した JSON（{ version, wallets, tx, categories, settings }）を、
+// 今の記録に「足す」。今の財布・記録・カテゴリ・設定は書き換えも削除もしない。
+// 同じ id の財布や記録はすでに入っているものとして飛ばすので、同じファイルを何度読み込んでも二重にならない。
+export type OkoImportResult = { wallets: number; tx: number; categories: number; skipped: number };
+
+const TX_KINDS: TxKind[] = ["in", "out", "transfer", "adjust"];
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** ファイルの中身が以前のお小遣い帳の書き出し形式かどうか */
+export function isOkozukaiExport(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const o = raw as Record<string, unknown>;
+  return Array.isArray(o.wallets) && Array.isArray(o.tx) && !("format" in o);
+}
+
+/** 今のデータ cur に、ファイルの中身 raw を足した結果を返す（cur 自体は変えない） */
+export function mergeOkozukai(cur: OkoData, raw: unknown): { next: OkoData; added: OkoImportResult } {
+  if (!isOkozukaiExport(raw)) throw new Error("お小遣い帳の書き出しファイルではありません");
+  const o = raw as Record<string, unknown>;
+  const next: OkoData = { wallets: [...cur.wallets], tx: [...cur.tx], categories: [...cur.categories], settings: cur.settings };
+  const added: OkoImportResult = { wallets: 0, tx: 0, categories: 0, skipped: 0 };
+
+  // カテゴリ: 同じ id か同じ名前があればそれを使い、無ければ足す
+  const catMap = new Map<string, string>();
+  for (const c of (Array.isArray(o.categories) ? o.categories : []) as Record<string, unknown>[]) {
+    const id = str(c?.id), name = str(c?.name).trim();
+    if (!id || !name) continue;
+    const hit = next.categories.find((x) => x.id === id) ?? next.categories.find((x) => x.name === name);
+    if (hit) { catMap.set(id, hit.id); continue; }
+    next.categories.push({ id, name, color: str(c.color) || PALETTE[next.categories.length % PALETTE.length]! });
+    catMap.set(id, id);
+    added.categories++;
+  }
+
+  // 財布: 同じ id がすでにあれば今のものを残す
+  const walletIds = new Set(next.wallets.map((w) => w.id));
+  for (const w of o.wallets as Record<string, unknown>[]) {
+    const id = str(w?.id);
+    if (!id) continue;
+    if (walletIds.has(id)) { added.skipped++; continue; }
+    next.wallets.push({
+      id, name: str(w.name) || "財布", color: str(w.color) || GRAY_HEX,
+      inTotal: typeof w.inTotal === "boolean" ? w.inTotal : true,
+      createdAt: str(w.createdAt) || new Date().toISOString(),
+    });
+    walletIds.add(id);
+    added.wallets++;
+  }
+
+  // 記録: 同じ id がすでにあれば飛ばす。財布が見つからない記録や、金額・日時が読めない記録も飛ばす
+  const txIds = new Set(next.tx.map((t) => t.id));
+  for (const t of o.tx as Record<string, unknown>[]) {
+    const id = str(t?.id), walletId = str(t?.walletId), at = str(t?.at);
+    const amount = typeof t?.amount === "number" ? t.amount : Number.NaN;
+    if (!id || txIds.has(id)) { added.skipped++; continue; }
+    if (!walletIds.has(walletId) || !Number.isFinite(amount) || !at || Number.isNaN(new Date(at).getTime())) { added.skipped++; continue; }
+    const kind = TX_KINDS.includes(t.kind as TxKind) ? (t.kind as TxKind) : amount >= 0 ? "in" : "out";
+    const tx: Tx = { id, walletId, amount, kind, at };
+    if (str(t.memo)) tx.memo = str(t.memo);
+    const cat = catMap.get(str(t.categoryId)) ?? (next.categories.some((c) => c.id === str(t.categoryId)) ? str(t.categoryId) : "");
+    if (cat) tx.categoryId = cat;
+    if (str(t.transferId)) tx.transferId = str(t.transferId);
+    next.tx.push(tx);
+    txIds.add(id);
+    added.tx++;
+  }
+  return { next, added };
+}
+
+/** ファイルの中身を今の記録に足して保存する */
+export function importOkozukai(raw: unknown): OkoImportResult {
+  let result: OkoImportResult = { wallets: 0, tx: 0, categories: 0, skipped: 0 };
+  change((d) => {
+    const { next, added } = mergeOkozukai(d, raw);
+    d.wallets = next.wallets; d.tx = next.tx; d.categories = next.categories;
+    result = added;
+  });
+  return result;
+}
+const GRAY_HEX = "#8e8e93";

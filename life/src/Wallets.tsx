@@ -4,7 +4,7 @@ import { ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRi
 import { ErrorNote, PrimaryButton, Sheet, inputCls, labelCls } from "./lib";
 import {
   NO_WALLET_ID, PALETTE, addTx, addWallet, balance, dayKey, fromLocalInput, isFlow, monthEnd, monthStats,
-  moveCategory, moveWallet, removeCategory, removeTx, removeWallet, saveCategory, saveSetting, toLocalInput,
+  importOkozukai, mergeOkozukai, moveCategory, moveWallet, removeCategory, removeTx, removeWallet, saveCategory, saveSetting, toLocalInput,
   totalBalance, transfer, updateTx, updateWallet, useOko,
   type Category, type OkoData, type Tx, type Wallet,
 } from "./walletStore";
@@ -145,6 +145,24 @@ export function WalletsTab({ accent }: { accent: string }) {
   const [form, setForm] = useState<Wallet | "new" | null>(null);
   const [reorder, setReorder] = useState(false);
   const [search, setSearch] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importMsg, setImportMsg] = useState("");
+  const onImportFile = async (f: File) => {
+    try {
+      const raw: unknown = JSON.parse(await f.text());
+      const { added } = mergeOkozukai(d, raw); // 先に数えるだけ（まだ保存しない）
+      if (added.wallets + added.tx + added.categories === 0) {
+        setImportMsg("このファイルの記録はすべて入っています。追加したものはありません。");
+        return;
+      }
+      const cats = added.categories ? `・カテゴリ ${added.categories}件` : "";
+      if (!confirm(`財布 ${added.wallets}件・記録 ${added.tx}件${cats}を追加します。今の財布と記録はそのまま残ります。よろしいですか？`)) return;
+      const r = importOkozukai(raw);
+      setImportMsg(`財布 ${r.wallets}件・記録 ${r.tx}件を追加しました。${r.skipped ? `すでに入っていた ${r.skipped}件は飛ばしました。` : ""}`);
+    } catch (e) {
+      setImportMsg("読み込めませんでした：" + (e instanceof Error ? e.message : String(e)));
+    }
+  };
   const now = new Date();
   const inIds = d.wallets.filter((w) => w.inTotal).map((w) => w.id);
   const st = monthStats(d, inIds, now.getFullYear(), now.getMonth());
@@ -197,6 +215,13 @@ export function WalletsTab({ accent }: { accent: string }) {
           ＋ 財布を追加
         </button>
         {reorder && <p className="text-[11px] text-[var(--dim)] mt-2">矢印で並び替えます。名前をタップすると色や設定を変えられます。</p>}
+        <button type="button" onClick={() => { if (fileRef.current) { fileRef.current.value = ""; fileRef.current.click(); } }}
+          className="mt-2 w-full text-xs font-bold py-1.5 text-[var(--dim)]">
+          以前のお小遣い帳の書き出しファイルを読み込む
+        </button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden aria-label="お小遣い帳の書き出しファイル"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); }} />
+        {importMsg && <p role="status" className="text-xs text-[var(--dim)] mt-1 text-center">{importMsg}</p>}
       </Card>
 
       {detailWallet && <WalletDetail accent={accent} w={detailWallet} onClose={() => setDetail(null)} onEdit={() => setForm(detailWallet)} />}
