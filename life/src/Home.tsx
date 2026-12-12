@@ -13,7 +13,6 @@ ChevronDown,
 Clock3,
 ListChecks,
 MessagesSquare,
-Pencil,
 Plane,
 Sparkles,
 Wallet,
@@ -32,14 +31,8 @@ type SceneId,
 import { BIRD_VARIANTS, type BirdVariant } from "./Character";
 import {
 Avatar,
-ErrorNote,
-FIELDS,
-PrimaryButton,
-Sheet,
 addDays,
 formatJPDate,
-inputCls,
-labelCls,
 pad,
 todayStr,
 } from "./lib";
@@ -109,7 +102,6 @@ export function HomeView({
       queryClient.invalidateQueries({ queryKey: ["settings"] }),
   });
   const [now, setNow] = useState(() => new Date());
-  const [editing, setEditing] = useState(false);
   const [sceneOverride, setSceneOverride] = useState<SceneId | null>(null);
   const [sceneMenuOpen, setSceneMenuOpen] = useState(false);
   // Her one-liner re-rolls each time the scene (or the app open) changes.
@@ -120,17 +112,12 @@ export function HomeView({
     return () => clearInterval(t);
   }, []);
 
-  const dayQ = useQuery({
-    queryKey: ["homeDay", today],
-    queryFn: () => api.getHomeDay({ date: today }),
-  });
   const upcomingQ = useQuery({
     queryKey: ["schedules", today, addDays(today, 30)],
     queryFn: () =>
       api.listSchedules({ from: today, to: addDays(today, 30) }),
   });
 
-  const day = dayQ.data;
   const upcoming = upcomingQ.data?.schedules ?? [];
   const todays = upcoming.filter((s) => s.date === today);
   const firstToday = todays[0];
@@ -279,39 +266,6 @@ export function HomeView({
           </div>
           <Sparkles size={20} style={{ color: accent }} aria-hidden />
         </div>
-
-        {/* info table */}
-        <div className="mt-4 space-y-2">
-          {[
-            { label: "今日の天気", value: day?.weather || "—" },
-            { label: `${settings.charName}の様子`, value: day?.outfit || "—" },
-            {
-              label: "ガチャ券",
-              value: `${day?.tickets ?? 0}枚`,
-            },
-            {
-              label: "今日の歩数",
-              value: `${(day?.steps ?? 0).toLocaleString("ja-JP")}歩`,
-            },
-          ].map((row) => (
-            <div key={row.label} className="flex items-center gap-2">
-              <span className="shrink-0 min-w-24 max-w-40 truncate px-2 text-center text-xs font-bold text-[var(--dim)] bg-[var(--pill)] rounded-full py-1.5">
-                {row.label}
-              </span>
-              <span className="text-sm font-medium text-[var(--text-strong)] truncate">
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-bold rounded-full px-3 py-1.5 text-white"
-          style={{ background: accent }}
-        >
-          <Pencil size={13} /> 今日の情報を編集
-        </button>
       </section>
 
       <TimerCard accent={accent} openTool={openTool} />
@@ -452,111 +406,7 @@ export function HomeView({
             ))}
         </div>
       </section>
-
-      {editing && day && (
-        <HomeDayEditor
-          date={today}
-          initial={day}
-          accent={accent}
-          charName={settings.charName}
-          onClose={() => setEditing(false)}
-        />
-      )}
     </div>
-  );
-}
-
-function HomeDayEditor({
-  date,
-  initial,
-  accent,
-  charName,
-  onClose,
-}: {
-  date: string;
-  initial: { weather: string; outfit: string; tickets: number; steps: number };
-  accent: string;
-  charName: string;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [weather, setWeather] = useState(initial.weather);
-  const [outfit, setOutfit] = useState(initial.outfit);
-  const [tickets, setTickets] = useState(String(initial.tickets));
-  const [steps, setSteps] = useState(String(initial.steps));
-  const [error, setError] = useState<string | null>(null);
-
-  const save = useMutation({
-    mutationFn: () =>
-      api.saveHomeDay({
-        date,
-        weather: weather.trim(),
-        outfit: outfit.trim(),
-        tickets: Math.max(0, Math.floor(Number(tickets) || 0)),
-        steps: Math.max(0, Math.floor(Number(steps) || 0)),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["homeDay", date] });
-      onClose();
-    },
-    onError: (e) => setError(e instanceof Error ? e.message : "保存できませんでした"),
-  });
-
-  return (
-    <Sheet title="今日の情報" onClose={onClose}>
-      <label className={labelCls} htmlFor="hd-weather">
-        今日の天気
-      </label>
-      <input
-        id="hd-weather"
-        className={inputCls}
-        {...FIELDS.saveHomeDay.weather}
-        value={weather}
-        onChange={(e) => setWeather(e.target.value)}
-        placeholder="例：雨 13℃ / 12℃"
-      />
-      <label className={labelCls} htmlFor="hd-outfit">
-        {charName}の様子
-      </label>
-      <input
-        id="hd-outfit"
-        className={inputCls}
-        {...FIELDS.saveHomeDay.outfit}
-        value={outfit}
-        onChange={(e) => setOutfit(e.target.value)}
-        placeholder="例：ごきげん／ねむい／ぴーぴー鳴いてる"
-      />
-      <label className={labelCls} htmlFor="hd-tickets">
-        ガチャ券（枚）
-      </label>
-      <input
-        id="hd-tickets"
-        className={inputCls}
-        {...FIELDS.saveHomeDay.tickets}
-        value={tickets}
-        onChange={(e) => setTickets(e.target.value)}
-        inputMode="numeric"
-      />
-      <label className={labelCls} htmlFor="hd-steps">
-        今日の歩数
-      </label>
-      <input
-        id="hd-steps"
-        className={inputCls}
-        {...FIELDS.saveHomeDay.steps}
-        value={steps}
-        onChange={(e) => setSteps(e.target.value)}
-        inputMode="numeric"
-      />
-      <ErrorNote message={error} />
-      <PrimaryButton
-        color={accent}
-        disabled={save.isPending}
-        onClick={() => save.mutate()}
-      >
-        保存する
-      </PrimaryButton>
-    </Sheet>
   );
 }
 
