@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BookOpen,
+CalendarDays,
 ChevronLeft,
 Ellipsis,
 Home,
@@ -163,6 +164,22 @@ export function App() {
     { tab: "tools", label: "ツール", icon: LayoutGrid },
   ];
 
+  // 画面下のバー。日記の場所はきろくカレンダーを開くボタンにする（日記は右上のメニューとホームから開ける）
+  const KIROKU = "kiroku-calendar";
+  const kirokuOpen = tool === KIROKU;
+  const barItems: { key: string; label: string; icon: typeof Home; active: boolean; color: string; onClick: () => void }[] = navItems.map((item) =>
+    item.tab === "diary"
+      ? {
+          key: KIROKU, label: "きろく", icon: CalendarDays, active: kirokuOpen, color: accentFor("tools"),
+          onClick: () => { setMenuOpen(false); if (!kirokuOpen) openTool(KIROKU); },
+        }
+      : {
+          key: item.tab, label: item.label, icon: item.icon,
+          active: activeTab === item.tab && !(item.tab === "tools" && kirokuOpen),
+          color: accentFor(item.tab), onClick: () => goTab(item.tab),
+        },
+  );
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       {/* header：きろくカレンダーと同じ形（左に名前、右に丸いアイコンボタン） */}
@@ -306,19 +323,18 @@ export function App() {
         aria-label="メインナビゲーション"
       >
         <div className="max-w-xl mx-auto grid grid-cols-5">
-          {navItems.map((item) => {
-            const active = activeTab === item.tab;
+          {barItems.map((item) => {
             // ツールを開いているときに「ツール」を押すと一覧へ戻る
             return (
               <button
-                key={item.tab}
+                key={item.key}
                 type="button"
-                onClick={() => goTab(item.tab)}
-                aria-current={active ? "page" : undefined}
+                onClick={item.onClick}
+                aria-current={item.active ? "page" : undefined}
                 className="flex flex-col items-center gap-0.5 py-2 min-h-14"
-                style={{ color: active ? accentFor(item.tab) : "var(--dim)" }}
+                style={{ color: item.active ? item.color : "var(--dim)" }}
               >
-                <item.icon size={24} strokeWidth={active ? 2.3 : 1.8} />
+                <item.icon size={24} strokeWidth={item.active ? 2.3 : 1.8} />
                 <span className="text-[10px] font-medium">{item.label}</span>
               </button>
             );
