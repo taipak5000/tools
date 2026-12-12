@@ -51,7 +51,7 @@ export function DiaryView({
 
   const tabs: { key: DiaryTab; label: string }[] = [
     { key: "kiroku", label: "記録" },
-    { key: "journal", label: "日記" },
+    { key: "journal", label: "ジャーナル" },
     { key: "schedule", label: "予定" },
     { key: "health", label: "健康" },
     { key: "list", label: "日記一覧" },
