@@ -944,6 +944,29 @@ textarea.form-input {
 }
 .icon-circle-btn:hover { background: var(--ios-fill); }
 .icon-circle-btn-filled { color: var(--ios-blue); }
+/* ---------- 見る画面（メモを読むだけ。編集は「編集」から） ---------- */
+.view-site-card { background: var(--ios-card); border-radius: 14px; padding: 14px; margin-bottom: 20px; }
+.view-site-name { font-size: 19px; font-weight: 700; margin: 0; word-break: break-word; }
+.view-open-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ios-blue); font-size: 14px; font-weight: 600; text-decoration: none; word-break: break-all; }
+.view-site-card .site-tags-row { margin-top: 10px; }
+.view-section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 14px 6px; }
+.view-section-head .form-section-header { margin: 0; }
+.view-memo { background: var(--ios-card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.view-memo-head { display: flex; align-items: center; gap: 8px; }
+.view-memo-title { font-weight: 700; font-size: 15px; flex: 1; min-width: 0; margin: 0; word-break: break-word; }
+.view-memo-copy { border: none; background: var(--ios-fill); color: var(--ios-secondary-label); font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; flex-shrink: 0; margin-left: auto; }
+.view-memo-body { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.6; margin: 6px 0 0; -webkit-user-select: text; user-select: text; }
+.view-memo-body:first-child { margin-top: 0; }
+.view-memo-body a { color: var(--ios-blue); }
+.view-empty { color: var(--ios-secondary-label); font-size: 14px; text-align: center; padding: 8px 0 16px; margin: 0; }
+mark.hit { background: rgba(255, 204, 0, .4); color: inherit; border-radius: 3px; padding: 0 1px; }
+.tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag-suggest-label { font-size: 12px; color: var(--ios-secondary-label); margin-right: 2px; }
+.tag-suggest button { border: none; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; background: var(--pill-bg); color: var(--pill-fg); }
+.form-hint { font-size: 12px; color: var(--ios-secondary-label); margin: 6px 0 0; }
+.form-hint.warn { color: #B26A00; }
+.form-hint button { border: none; background: none; color: var(--ios-blue); font-weight: 600; font-size: 12px; padding: 0 0 0 4px; }
+.result-count { font-size: 12px; color: var(--ios-secondary-label); margin: 2px 16px 6px; }
 </style>
 <!-- きろくカレンダーで選んだアクセント色を共有する -->
 <script src="../shared/theme.js"></script>
@@ -983,7 +1006,7 @@ textarea.form-input {
     <div class="search-section">
       <div class="search-bar-wrapper">
         <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="search" id="searchInput" class="search-input" placeholder="検索">
+        <input type="search" id="searchInput" class="search-input" placeholder="サイト名・URL・タグ・メモの中身で検索" enterkeyhint="search">
       </div>
       <button type="button" id="searchCancelBtn" class="search-cancel" hidden>キャンセル</button>
     </div>
@@ -1006,6 +1029,7 @@ textarea.form-input {
     </div>
   </div>
 
+  <p class="result-count" id="resultCount" hidden></p>
   <div id="siteList"></div>
 
   <div class="empty-state" id="emptyState" hidden>
@@ -1027,10 +1051,11 @@ textarea.form-input {
       <form id="siteForm">
         <div class="form-section">
           <div class="form-row">
-            <input type="text" id="siteName" class="form-input form-input-large" placeholder="サイト名（必須）" required>
+            <input type="text" id="siteName" class="form-input form-input-large" placeholder="サイト名（空ならURLから自動で入ります）">
           </div>
           <div class="form-row">
-            <input type="text" id="siteUrl" class="form-input" placeholder="URL（任意）https://example.com">
+            <input type="url" id="siteUrl" class="form-input" placeholder="URL（任意）https://example.com" inputmode="url" autocapitalize="off" autocorrect="off">
+            <p class="form-hint" id="urlHint" hidden></p>
           </div>
         </div>
 
@@ -1038,8 +1063,11 @@ textarea.form-input {
           <div class="form-row">
             <div class="tag-input-wrapper">
               <div id="tagChips"></div>
-              <input type="text" id="tagInput" list="tagSuggestions" placeholder="タグを入力してEnter">
+              <input type="text" id="tagInput" placeholder="タグを入力してEnter（、で区切って複数）">
             </div>
+          </div>
+          <div class="form-row" id="tagSuggestRow" hidden>
+            <div class="tag-suggest" id="tagSuggest"></div>
           </div>
         </div>
         <datalist id="tagSuggestions"></datalist>
@@ -1056,6 +1084,18 @@ textarea.form-input {
         </div>
       </form>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="viewModalOverlay">
+  <div class="modal">
+    <div class="sheet-handle"></div>
+    <div class="sheet-navbar">
+      <button type="button" id="viewCloseBtn" class="nav-btn">閉じる</button>
+      <h2 class="nav-title">サイトメモ</h2>
+      <button type="button" id="viewEditBtn" class="nav-btn nav-btn-primary">編集</button>
+    </div>
+    <div class="sheet-body" id="viewBody"></div>
   </div>
 </div>
 
@@ -1164,6 +1204,8 @@ textarea.form-input {
   let searchQuery = '';
   let sortMode = 'name-asc';
   let openSwipeId = null;
+  let viewingId = null;      // 見る画面で開いているサイト
+  let returnToViewId = null; // 見る画面から編集に入ったとき、閉じたら見る画面へ戻る
 
   const TAG_PALETTE = [
     { fg: '#007AFF', bg: 'rgba(0,122,255,0.12)' },
@@ -1218,6 +1260,64 @@ textarea.form-input {
   const ICON_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
   const ICON_CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   const ICON_RESTORE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg>';
+
+  // ---------- 検索用の正規化（全角半角・大文字小文字・ひらがなカタカナを区別しない） ----------
+  const normChar = (c) => {
+    let n = c.normalize('NFKC').toLowerCase();
+    n = n.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    return n;
+  };
+  // 正規化した文字列と、正規化後の位置→元の位置の対応を作る（ハイライト用）
+  function normWithMap(str) {
+    let out = '';
+    const map = [];
+    const chars = Array.from(String(str || ''));
+    let pos = 0;
+    for (const ch of chars) {
+      const n = normChar(ch);
+      for (let k = 0; k < n.length; k++) map.push(pos);
+      out += n;
+      pos += ch.length;
+    }
+    map.push(pos);
+    return { text: out, map };
+  }
+  const normText = (str) => normWithMap(str).text;
+  const queryTokens = () => normText(searchQuery).split(/\s+/).filter(Boolean);
+  const siteHay = (s) => normText([s.name, s.url, s.tags.join(' '), ...s.memos.map(m => `${m.title} ${m.content}`)].join(' '));
+
+  // 見つかった語に <mark> を付けた HTML を返す
+  function highlightHtml(str, tokens) {
+    str = String(str || '');
+    if (!tokens.length) return escapeHtml(str);
+    const { text, map } = normWithMap(str);
+    const ranges = [];
+    tokens.forEach(t => {
+      let from = 0, idx;
+      while (t && (idx = text.indexOf(t, from)) !== -1) {
+        ranges.push([map[idx], map[idx + t.length]]);
+        from = idx + t.length;
+      }
+    });
+    if (!ranges.length) return escapeHtml(str);
+    ranges.sort((a, b) => a[0] - b[0]);
+    let html = '', last = 0;
+    ranges.forEach(([a, b]) => {
+      if (a < last) a = last;
+      if (b <= a) return;
+      html += escapeHtml(str.slice(last, a)) + '<mark class="hit">' + escapeHtml(str.slice(a, b)) + '</mark>';
+      last = b;
+    });
+    return html + escapeHtml(str.slice(last));
+  }
+  // 本文の URL をリンクにする（見る画面用）
+  function linkifyHtml(str, tokens) {
+    const parts = String(str || '').split(/(https?:\/\/[^\s<>"'）」』】]+)/g);
+    return parts.map((p, i) => i % 2 === 1
+      ? `<a href="${escapeHtml(p)}" target="_blank" rel="noopener noreferrer">${highlightHtml(p, tokens)}</a>`
+      : highlightHtml(p, tokens)).join('');
+  }
+  const hostOf = (url) => { try { return new URL(normalizeUrl(url)).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
 
   // ---------- Storage ----------
   function normalizeSite(s) {
@@ -1288,9 +1388,9 @@ textarea.form-input {
 
   function filteredSortedSites() {
     let result = sites.slice();
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      result = result.filter(s => s.name.toLowerCase().includes(q));
+    const tokens = queryTokens();
+    if (tokens.length) {
+      result = result.filter(s => { const hay = siteHay(s); return tokens.every(t => hay.includes(t)); });
     }
     if (activeFilters.size > 0) {
       const filters = Array.from(activeFilters);
@@ -1342,10 +1442,25 @@ textarea.form-input {
 
   function getMemoPreviewHtml(memos) {
     if (!memos || memos.length === 0) return '';
-    const first = memos[0];
-    const snippet = (first.content || first.title || '').replace(/\s+/g, ' ').trim() || '無題のメモ';
-    const badge = memos.length > 1 ? `<span class="memo-count-badge">+${memos.length - 1}</span>` : '';
-    return `<div class="memo-preview-line">${ICON_DOC}<span class="snippet">${escapeHtml(snippet)}</span>${badge}</div>`;
+    const tokens = queryTokens();
+    // 検索中は、見つかった語を含むメモを、その語のあたりから見せる
+    let memo = memos[0], snippet = '';
+    if (tokens.length) {
+      for (const m of memos) {
+        const line = `${m.title ? m.title + '：' : ''}${m.content || ''}`.replace(/\s+/g, ' ').trim();
+        const n = normWithMap(line);
+        const hit = tokens.map(t => n.text.indexOf(t)).filter(x => x >= 0).sort((a, b) => a - b)[0];
+        if (hit !== undefined) {
+          memo = m;
+          const at = n.map[hit];
+          snippet = (at > 12 ? '…' + line.slice(at - 12) : line);
+          break;
+        }
+      }
+    }
+    if (!snippet) snippet = (memo.content || memo.title || '').replace(/\s+/g, ' ').trim() || '無題のメモ';
+    const badge = memos.length > 1 ? `<span class="memo-count-badge">${memos.length}件</span>` : '';
+    return `<div class="memo-preview-line">${ICON_DOC}<span class="snippet">${highlightHtml(snippet, tokens)}</span>${badge}</div>`;
   }
 
   function renderSiteList() {
@@ -1355,6 +1470,10 @@ textarea.form-input {
     const emptyDesc = document.getElementById('emptyDesc');
     const items = filteredSortedSites();
     openSwipeId = null;
+    const count = document.getElementById('resultCount');
+    const filtering = queryTokens().length > 0 || activeFilters.size > 0;
+    count.hidden = !filtering || sites.length === 0;
+    count.textContent = `${items.length}件見つかりました`;
 
     if (sites.length === 0) {
       list.innerHTML = '';
@@ -1391,9 +1510,10 @@ textarea.form-input {
 
   function renderSiteRow(site) {
     const url = normalizeUrl(site.url);
+    const tokens = queryTokens();
     const nameHtml = url
-      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site.name)}</a>`
-      : escapeHtml(site.name);
+      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${highlightHtml(site.name, tokens)}</a>`
+      : highlightHtml(site.name, tokens);
 
     const tagsHtml = site.tags.map(t => {
       const c = tagColor(t);
@@ -1414,11 +1534,11 @@ textarea.form-input {
           </button>
           <div class="site-row-content">
             <h3 class="site-name">${nameHtml}</h3>
-            ${url ? `<div class="site-meta-line">${ICON_LINK}<span class="url-text">${escapeHtml(url)}</span></div>` : ''}
+            ${url ? `<div class="site-meta-line">${ICON_LINK}<span class="url-text">${highlightHtml(url, tokens)}</span></div>` : ''}
             ${tagsHtml ? `<div class="site-tags-row">${tagsHtml}</div>` : ''}
             ${getMemoPreviewHtml(site.memos)}
           </div>
-          <button type="button" class="row-edit-btn" data-id="${site.id}" aria-label="「${escapeHtml(site.name)}」を編集">
+          <button type="button" class="row-edit-btn" data-id="${site.id}" aria-label="「${escapeHtml(site.name)}」のメモを見る">
             ${ICON_CHEVRON}
           </button>
         </div>
@@ -1499,8 +1619,78 @@ textarea.form-input {
     if (openSwipeId === id) openSwipeId = null;
   }
 
+  // ---------- 見る画面 ----------
+  function openView(id) {
+    const site = sites.find(s => s.id === id);
+    if (!site) return;
+    viewingId = id;
+    renderView();
+    document.getElementById('viewModalOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeView() {
+    document.getElementById('viewModalOverlay').classList.remove('open');
+    document.body.style.overflow = '';
+    viewingId = null;
+  }
+
+  function renderView() {
+    const site = sites.find(s => s.id === viewingId);
+    const body = document.getElementById('viewBody');
+    if (!site) { body.innerHTML = ''; return; }
+    const tokens = queryTokens();
+    const url = normalizeUrl(site.url);
+    const tagsHtml = site.tags.map(t => {
+      const c = tagColor(t);
+      return `<span class="tag-pill" style="--pill-bg:${c.bg};--pill-fg:${c.fg}">${highlightHtml(t, tokens)}</span>`;
+    }).join('');
+    const memosHtml = site.memos.length === 0
+      ? '<p class="view-empty">メモはまだありません。</p>'
+      : site.memos.map((m, i) => `
+        <div class="view-memo">
+          <div class="view-memo-head">
+            ${m.title ? `<h3 class="view-memo-title">${highlightHtml(m.title, tokens)}</h3>` : ''}
+            ${m.content ? `<button type="button" class="view-memo-copy" data-idx="${i}">コピー</button>` : ''}
+          </div>
+          ${m.content ? `<p class="view-memo-body">${linkifyHtml(m.content, tokens)}</p>` : ''}
+        </div>`).join('');
+    body.innerHTML = `
+      <div class="view-site-card">
+        <h2 class="view-site-name">${highlightHtml(site.name, tokens)}</h2>
+        ${url ? `<a class="view-open-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${ICON_LINK}<span>${highlightHtml(url, tokens)}</span></a>` : ''}
+        ${tagsHtml ? `<div class="site-tags-row">${tagsHtml}</div>` : ''}
+      </div>
+      <div class="view-section-head"><div class="form-section-header">メモ ${site.memos.length}件</div></div>
+      ${memosHtml}
+      <button type="button" class="add-row-btn" id="viewAddMemoBtn">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        メモを書き足す
+      </button>`;
+  }
+
+  // 見る画面から編集へ。閉じたら見る画面に戻る
+  function editFromView(opts) {
+    const id = viewingId;
+    if (!id) return;
+    closeView();
+    returnToViewId = id;
+    openModal(id, opts);
+  }
+
+  async function copyText(text, btn) {
+    const done = () => { const o = btn.textContent; btn.textContent = 'コピーしました'; setTimeout(() => { btn.textContent = o; }, 1400); };
+    try { await navigator.clipboard.writeText(text); done(); return; } catch (e) { /* 下で試す */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { alert('コピーできませんでした。'); }
+    ta.remove();
+  }
+
   // ---------- Modal / form ----------
-  function openModal(id) {
+  function openModal(id, opts) {
+    opts = opts || {};
     editingId = id || null;
     const overlay = document.getElementById('modalOverlay');
     const title = document.getElementById('modalTitle');
@@ -1517,28 +1707,76 @@ textarea.form-input {
         draftTags = site.tags.slice();
         draftMemos = site.memos.map(m => ({ ...m }));
       }
+      if (opts.addMemo) draftMemos.push({ id: uid(), title: '', content: '' });
     } else {
       title.textContent = '新規サイト';
+      // すぐ書けるように、空のメモ欄を1つ出しておく（空のままなら保存されない）
+      draftMemos = [{ id: uid(), title: '', content: '' }];
     }
     document.getElementById('deleteSection').hidden = !editingId;
     renderTagChips();
     renderMemoRows();
     updateTagSuggestions();
     updateSaveButtonState();
+    updateUrlHint();
     overlay.classList.add('open');
     document.body.style.overflow = 'hidden';
-    setTimeout(() => document.getElementById('siteName').focus(), 300);
+    setTimeout(() => {
+      if (opts.addMemo) {
+        const areas = document.querySelectorAll('#memoList .memo-content-input');
+        const last = areas[areas.length - 1];
+        if (last) { last.focus(); last.scrollIntoView({ block: 'center' }); return; }
+      }
+      if (!editingId) document.getElementById('siteName').focus();
+    }, 300);
   }
 
   function closeModal() {
     document.getElementById('modalOverlay').classList.remove('open');
     document.body.style.overflow = '';
     editingId = null;
+    const back = returnToViewId;
+    returnToViewId = null;
+    if (back && sites.some(s => s.id === back)) openView(back);
   }
 
   function updateSaveButtonState() {
     const name = document.getElementById('siteName').value.trim();
-    document.getElementById('saveBtn').disabled = !name;
+    const url = document.getElementById('siteUrl').value.trim();
+    document.getElementById('saveBtn').disabled = !name && !url;
+  }
+
+  // 同じURLがもう登録されていないか知らせる
+  function updateUrlHint() {
+    const hint = document.getElementById('urlHint');
+    const h = hostOf(document.getElementById('siteUrl').value.trim());
+    const url = normalizeUrl(document.getElementById('siteUrl').value).replace(/\/+$/, '').toLowerCase();
+    const same = url ? sites.find(s => s.id !== editingId && normalizeUrl(s.url).replace(/\/+$/, '').toLowerCase() === url) : null;
+    if (same) {
+      hint.className = 'form-hint warn';
+      hint.innerHTML = `このURLは「${escapeHtml(same.name)}」で登録済みです。<button type="button" data-open="${same.id}">そちらを開く</button>`;
+      hint.hidden = false;
+    } else if (h && !document.getElementById('siteName').value.trim()) {
+      hint.className = 'form-hint';
+      hint.textContent = `サイト名が空なら「${h}」で保存します`;
+      hint.hidden = false;
+    } else {
+      hint.hidden = true;
+    }
+  }
+
+  // 過去に使ったタグを、押すだけで付けられるように出す
+  function renderTagSuggest() {
+    const row = document.getElementById('tagSuggestRow');
+    const box = document.getElementById('tagSuggest');
+    const typed = normText(document.getElementById('tagInput').value.trim());
+    const all = getAllTags().filter(t => !draftTags.includes(t) && (!typed || normText(t).includes(typed)));
+    if (all.length === 0) { row.hidden = true; box.innerHTML = ''; return; }
+    row.hidden = false;
+    box.innerHTML = '<span class="tag-suggest-label">よく使うタグ</span>' + all.slice(0, 20).map(t => {
+      const c = tagColor(t);
+      return `<button type="button" data-tag="${escapeHtml(t)}" style="--pill-bg:${c.bg};--pill-fg:${c.fg}">＋${escapeHtml(t)}</button>`;
+    }).join('');
   }
 
   function renderTagChips() {
@@ -1547,13 +1785,15 @@ textarea.form-input {
       const c = tagColor(t);
       return `<span class="tag-chip-editable" style="--pill-bg:${c.bg};--pill-fg:${c.fg}">${escapeHtml(t)}<button type="button" class="remove-tag" data-tag="${escapeHtml(t)}" aria-label="タグを削除">${ICON_X}</button></span>`;
     }).join('');
+    renderTagSuggest();
   }
 
   function addDraftTag(raw) {
-    const tag = (raw || '').trim();
-    if (!tag || draftTags.includes(tag)) return;
-    draftTags.push(tag);
-    renderTagChips();
+    // 「、」「,」で区切って複数まとめて付けられる
+    const list = String(raw || '').split(/[、,，]/).map(t => t.trim()).filter(Boolean);
+    let changed = false;
+    list.forEach(tag => { if (!draftTags.includes(tag)) { draftTags.push(tag); changed = true; } });
+    if (changed) renderTagChips();
   }
 
   function removeDraftTag(tag) {
@@ -1571,18 +1811,27 @@ textarea.form-input {
         <button type="button" class="remove-memo-btn" data-idx="${idx}" aria-label="メモを削除">${ICON_TRASH_SM}</button>
       </div>
     `).join('');
+    container.querySelectorAll('.memo-content-input').forEach(autoGrow);
+  }
+
+  // メモ欄を中身に合わせて伸ばす
+  function autoGrow(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight + 2, 420) + 'px';
   }
 
   function updateTagSuggestions() {
     const datalist = document.getElementById('tagSuggestions');
-    datalist.innerHTML = getAllTags().map(t => `<option value="${escapeHtml(t)}">`).join('');
+    if (datalist) datalist.innerHTML = '';
+    if (document.getElementById('modalOverlay').classList.contains('open') || editingId !== null) renderTagSuggest();
   }
 
   function handleSubmit(e) {
     e.preventDefault();
-    const name = document.getElementById('siteName').value.trim();
-    if (!name) return;
     const url = document.getElementById('siteUrl').value.trim();
+    // サイト名が空なら URL のドメインを名前にする
+    const name = document.getElementById('siteName').value.trim() || hostOf(url) || url;
+    if (!name) return;
 
     const tagInput = document.getElementById('tagInput');
     if (tagInput.value.trim()) {
@@ -1613,8 +1862,8 @@ textarea.form-input {
       });
     }
     saveSites();
-    closeModal();
     render();
+    closeModal();
   }
 
   function deleteSite(id) {
@@ -1624,7 +1873,8 @@ textarea.form-input {
     site.deletedAt = Date.now();
     trash.unshift(site);
     if (openSwipeId === id) openSwipeId = null;
-    if (editingId === id) closeModal();
+    if (editingId === id) { returnToViewId = null; closeModal(); }
+    if (viewingId === id) closeView();
     saveSites();
     render();
   }
@@ -1880,8 +2130,21 @@ textarea.form-input {
     document.getElementById('modalOverlay').addEventListener('click', (e) => {
       if (e.target.id === 'modalOverlay') closeModal();
     });
+    document.getElementById('viewCloseBtn').addEventListener('click', closeView);
+    document.getElementById('viewEditBtn').addEventListener('click', () => editFromView());
+    document.getElementById('viewModalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'viewModalOverlay') { closeView(); return; }
+      if (e.target.closest('#viewAddMemoBtn')) { editFromView({ addMemo: true }); return; }
+      const copyBtn = e.target.closest('.view-memo-copy');
+      if (copyBtn) {
+        const site = sites.find(s => s.id === viewingId);
+        const m = site && site.memos[Number(copyBtn.dataset.idx)];
+        if (m) copyText(m.content, copyBtn);
+      }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (document.getElementById('viewModalOverlay').classList.contains('open')) closeView();
         if (document.getElementById('modalOverlay').classList.contains('open')) closeModal();
         if (document.getElementById('syncModalOverlay').classList.contains('open')) closeSheet('syncModalOverlay');
         if (document.getElementById('tagsModalOverlay').classList.contains('open')) closeSheet('tagsModalOverlay');
@@ -1891,14 +2154,45 @@ textarea.form-input {
     });
 
     document.getElementById('siteForm').addEventListener('submit', handleSubmit);
-    document.getElementById('siteName').addEventListener('input', updateSaveButtonState);
+    document.getElementById('siteName').addEventListener('input', () => { updateSaveButtonState(); updateUrlHint(); });
+    // サイト名の欄に URL を貼ったら、URL の欄へ移す
+    document.getElementById('siteName').addEventListener('paste', () => {
+      setTimeout(() => {
+        const nameEl = document.getElementById('siteName');
+        const urlEl = document.getElementById('siteUrl');
+        const v = nameEl.value.trim();
+        if (/^https?:\/\/\S+$/i.test(v) && !urlEl.value.trim()) {
+          urlEl.value = v;
+          nameEl.value = '';
+          updateSaveButtonState();
+          updateUrlHint();
+        }
+      }, 0);
+    });
+    document.getElementById('siteUrl').addEventListener('input', () => { updateSaveButtonState(); updateUrlHint(); });
+    document.getElementById('urlHint').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-open]');
+      if (!b) return;
+      returnToViewId = null;
+      document.getElementById('modalOverlay').classList.remove('open');
+      editingId = null;
+      openView(b.dataset.open);
+    });
+    document.getElementById('tagSuggest').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tag]');
+      if (!b) return;
+      addDraftTag(b.dataset.tag);
+      document.getElementById('tagInput').value = '';
+      renderTagSuggest();
+    });
     document.getElementById('deleteSiteBtn').addEventListener('click', () => {
       if (editingId) deleteSite(editingId);
     });
 
     const tagInput = document.getElementById('tagInput');
     tagInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ',') {
+      if (e.isComposing || e.keyCode === 229) return; // 日本語入力の確定中は付けない
+      if (e.key === 'Enter' || e.key === ',' || e.key === '、') {
         e.preventDefault();
         addDraftTag(tagInput.value);
         tagInput.value = '';
@@ -1906,6 +2200,8 @@ textarea.form-input {
         removeDraftTag(draftTags[draftTags.length - 1]);
       }
     });
+
+    tagInput.addEventListener('input', renderTagSuggest);
 
     document.getElementById('tagChips').addEventListener('click', (e) => {
       const btn = e.target.closest('.remove-tag');
@@ -1930,7 +2226,7 @@ textarea.form-input {
       const idx = Number(e.target.dataset.idx);
       if (Number.isNaN(idx)) return;
       if (e.target.classList.contains('memo-title-input')) draftMemos[idx].title = e.target.value;
-      if (e.target.classList.contains('memo-content-input')) draftMemos[idx].content = e.target.value;
+      if (e.target.classList.contains('memo-content-input')) { draftMemos[idx].content = e.target.value; autoGrow(e.target); }
     });
 
     document.getElementById('siteList').addEventListener('click', (e) => {
@@ -1938,7 +2234,7 @@ textarea.form-input {
       if (pinBtn) { togglePin(pinBtn.dataset.id); return; }
 
       const editBtn = e.target.closest('.row-edit-btn');
-      if (editBtn) { openModal(editBtn.dataset.id); return; }
+      if (editBtn) { openView(editBtn.dataset.id); return; }
 
       const deleteBtn = e.target.closest('.swipe-delete-btn');
       if (deleteBtn) { deleteSite(deleteBtn.dataset.id); return; }
@@ -1953,7 +2249,7 @@ textarea.form-input {
           closeSwipe(id);
         } else {
           if (openSwipeId) closeSwipe(openSwipeId);
-          openModal(id);
+          openView(id);
         }
       }
     });
