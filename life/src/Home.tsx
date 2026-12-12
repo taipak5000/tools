@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 CalendarDays,
-PiggyBank,
 Users,
 Bookmark,
 Timer,
@@ -381,7 +380,7 @@ export function HomeView({
             {
               icon: Wallet,
               title: "家計簿",
-              sub: "お金の記録へ",
+              sub: "支出・財布・振替・集計",
               onClick: goBudget,
             },
             {
@@ -415,7 +414,6 @@ export function HomeView({
               onClick: () => goNote("attendance"),
             },
             { icon: CalendarDays, title: "きろくカレンダー", sub: "服薬・メモ・シフト", onClick: () => openTool("kiroku-calendar") },
-            { icon: PiggyBank, title: "お小遣い帳", sub: "財布ごとの出し入れ", onClick: () => openTool("okozukai") },
             { icon: Users, title: "名簿", sub: "人物の整理", onClick: () => openTool("meibo") },
             { icon: Bookmark, title: "サイトメモ", sub: "サイトとメモ", onClick: () => openTool("sitememo") },
             { icon: Timer, title: "配布タイマー", sub: "時刻のお知らせ", onClick: () => openTool("teiki-oshirase") },

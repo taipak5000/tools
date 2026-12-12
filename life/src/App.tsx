@@ -21,6 +21,7 @@ import { NOTE_META, NotesView } from "./Notes";
 import { AttendanceView } from "./Attendance";
 import { anyTimerRunning } from "./Timer";
 import { TOOL_ALIAS, ToolFrames, ToolsView, toolById } from "./Tools";
+import { OKO_CHANGED } from "./walletStore";
 
 // URL の #/ツール名 で、以前のハブと同じように各ツールを直接開ける
 function parseHash(): { tool: string | null; sub: string } {
@@ -48,12 +49,21 @@ export function App() {
   const tool = toolRoute.tool;
 
   useEffect(() => {
+    // 以前のお小遣い帳（#/okozukai）は、財布・振替・グラフ・集計ごと家計簿に入ったので家計簿を開く
+    const toBudget = () => {
+      if (!/^#\/?okozukai(\/|$)/.test(location.hash)) return false;
+      history.replaceState(null, "", location.pathname + location.search);
+      setToolRoute({ tool: null, sub: "" });
+      setView({ kind: "tab", tab: "budget" });
+      return true;
+    };
     const onHash = () => {
+      if (toBudget()) return;
       const r = parseHash();
       setToolRoute(r);
       if (r.tool) setView({ kind: "tab", tab: "tools" });
     };
-    if (toolRoute.tool) setView({ kind: "tab", tab: "tools" });
+    if (!toBudget() && toolRoute.tool) setView({ kind: "tab", tab: "tools" });
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,16 +82,15 @@ export function App() {
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     setToolRoute({ tool: null, sub: "" });
   };
-  // お小遣い帳（別画面）で記録が変わったら、家計簿の表示も更新する
+  // 財布の記録が変わったら（家計簿の財布の画面・別タブ・以前のお小遣い帳のどこで変えても）、支出の表示も読み直す
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== "okozukai.v1") return;
+    const onChange = () => {
       void queryClient.invalidateQueries({ queryKey: ["expenses"] });
       void queryClient.invalidateQueries({ queryKey: ["wallets"] });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener(OKO_CHANGED, onChange);
+    return () => window.removeEventListener(OKO_CHANGED, onChange);
   }, [queryClient]);
   const onOwnBar = useCallback((id: string) => setOwnBar((o) => (o[id] ? o : { ...o, [id]: true })), []);
   const onOpenMenu = useCallback(() => {

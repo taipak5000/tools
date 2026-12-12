@@ -24,7 +24,7 @@
 (function () {
   var id = 'okame';
   try { id = localStorage.getItem('tools-hub:icon') || id; } catch (e) {}
-  var map = { okame: 'life/icon-180.png', kiroku: 'kiroku-calendar/icons/apple-touch-icon.png', okozukai: 'okozukai/icons/apple-touch-icon.png', meibo: 'meibo/icons/apple-touch-icon.png', otoku: 'otoku-checker/icons/icon-180.png' };
+  var map = { okame: 'life/icon-180.png', kiroku: 'kiroku-calendar/icons/apple-touch-icon.png', meibo: 'meibo/icons/apple-touch-icon.png', otoku: 'otoku-checker/icons/icon-180.png' };
   var src = map[id] || ('icons/' + id + '-180.png');
   document.getElementById('touch-icon').href = src;
   document.getElementById('fav-icon').href = src;

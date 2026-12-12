@@ -46,6 +46,7 @@ function themeColor(v: string): string {
 }
 
 import { kiroku } from "./kirokuStore";
+import { notifyOko } from "./walletStore";
 
 // ---------- IndexedDB ----------
 const DB_NAME = "mairaihuhomu";
@@ -211,8 +212,9 @@ function okoLoad(): OkoStore {
   };
 }
 function okoSave(st: OkoStore) {
-  // お小遣い帳本体と同じ形で保存する。開いているお小遣い帳には storage イベントで反映される
+  // 以前のお小遣い帳と同じ形で保存する。家計簿の財布・グラフ・集計の画面にもすぐ反映する
   localStorage.setItem(OKO_KEY, JSON.stringify({ version: 2, wallets: st.wallets, tx: st.tx, categories: st.categories, settings: st.settings, savedAt: new Date().toISOString() }));
+  notifyOko();
 }
 function okoCategoryId(st: OkoStore, name: string): string {
   const hit = st.categories.find((c) => c.name === name);

@@ -14,7 +14,6 @@ export type ToolDef = {
 
 export const TOOLS: ToolDef[] = [
   { id: "kiroku-calendar", name: "きろくカレンダー", desc: "服薬・メモ・シフトと給与", group: "記録・管理", icon: "kiroku-calendar/icons/icon-192.png", emoji: "📅" },
-  { id: "okozukai", name: "お小遣い帳", desc: "財布ごとの入金・出金・振替", group: "記録・管理", icon: "okozukai/icons/icon-192.png", emoji: "👛" },
   { id: "meibo", name: "名簿", desc: "あだ名・タグ・色で人物を整理", group: "記録・管理", icon: "meibo/icons/icon-192.png", emoji: "👥" },
   { id: "sitememo", name: "サイトメモ", desc: "サイトとメモをタグで管理", group: "記録・管理", emoji: "🔖" },
   { id: "teiki-oshirase", name: "配布タイマー", desc: "配布の時刻をチャイムと通知で知らせる", group: "記録・管理", emoji: "⏰" },
@@ -132,7 +131,7 @@ const ICONS = [
   { id: "grid-blue", label: "青" }, { id: "grid-black", label: "黒" }, { id: "grid-white", label: "白" },
   { id: "grid-green", label: "緑" }, { id: "dots-orange", label: "オレンジ" }, { id: "stack-indigo", label: "紫" },
   { id: "kiroku", label: "きろくカレンダー", src: "kiroku-calendar/icons/apple-touch-icon.png", big: "kiroku-calendar/icons/icon-512.png" },
-  { id: "okozukai", label: "お小遣い帳", src: "okozukai/icons/apple-touch-icon.png", big: "okozukai/icons/icon-512.png" },
+  { id: "okozukai", label: "財布" },
   { id: "meibo", label: "名簿", src: "meibo/icons/apple-touch-icon.png", big: "meibo/icons/icon-512.png" },
   { id: "otoku", label: "おとくチェック", src: "otoku-checker/icons/icon-180.png", big: "otoku-checker/icons/icon-512.png" },
 ];

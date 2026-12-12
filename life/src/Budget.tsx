@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { OtokuCard } from "./Otoku";
+import { ChartTab, SummaryTab, TransferTab, WalletsTab, money } from "./Wallets";
 import {
 ErrorNote,
 FIELDS,
@@ -27,8 +28,40 @@ const BAR = "#bd8593"; // dusty brownish pink
 type WalletInfo = ApiResponse<typeof api, "listWallets">["wallets"][number];
 const LAST_WALLET_KEY = "life:lastWallet";
 
+type BudgetTab = "spend" | "wallets" | "transfer" | "chart" | "summary";
+const BUDGET_TABS: [BudgetTab, string][] = [["spend", "支出"], ["wallets", "財布"], ["transfer", "振替"], ["chart", "グラフ"], ["summary", "集計"]];
+const BUDGET_TAB_KEY = "life:budgetTab";
+
+// 家計簿。以前のお小遣い帳の財布・振替・グラフ・集計もここに入っている（データは同じ okozukai.v1）
 export function BudgetView({ settings, openTool }: { settings: Settings; openTool: (id: string) => void }) {
   const accent = settings.colorBudget;
+  const [tab, setTabState] = useState<BudgetTab>(() => {
+    let t = "";
+    try { t = sessionStorage.getItem(BUDGET_TAB_KEY) ?? ""; } catch { /* noop */ }
+    return BUDGET_TABS.some(([k]) => k === t) ? (t as BudgetTab) : "spend";
+  });
+  const setTab = (t: BudgetTab) => {
+    setTabState(t);
+    try { sessionStorage.setItem(BUDGET_TAB_KEY, t); } catch { /* noop */ }
+    window.scrollTo({ top: 0 });
+  };
+  return (
+    <div className="space-y-4">
+      <div className="hub-tabs overflow-x-auto" role="tablist" aria-label="家計簿タブ">
+        {BUDGET_TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="hub-tab">{l}</button>
+        ))}
+      </div>
+      {tab === "spend" && <SpendingTab accent={accent} openTool={openTool} setTab={setTab} />}
+      {tab === "wallets" && <WalletsTab accent={accent} />}
+      {tab === "transfer" && <TransferTab accent={accent} />}
+      {tab === "chart" && <ChartTab accent={accent} />}
+      {tab === "summary" && <SummaryTab accent={accent} />}
+    </div>
+  );
+}
+
+function SpendingTab({ accent, openTool, setTab }: { accent: string; openTool: (id: string) => void; setTab: (t: BudgetTab) => void }) {
   const [month, setMonth] = useState(() => monthOf(todayStr()));
   const [selectedDate, setSelectedDate] = useState<string>(todayStr());
   const [adding, setAdding] = useState(false);
@@ -48,7 +81,6 @@ export function BudgetView({ settings, openTool }: { settings: Settings; openToo
     queryFn: () => api.listWallets({ month }),
   });
   const wallets = walletsQ.data?.wallets ?? [];
-  const [income, setIncome] = useState<WalletInfo | null>(null);
 
   const del = useMutation({
     mutationFn: (e: Expense) => api.deleteExpense({ id: e.id, txId: e.txId }),
@@ -135,52 +167,20 @@ export function BudgetView({ settings, openTool }: { settings: Settings; openToo
         今月の支出 合計 {yen(monthTotal)}
       </p>
 
-      {/* お小遣い帳の財布 */}
-      <section className="hub-card p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-dot text-sm" style={{ color: accent }}>
-            財布 {wallets.length > 0 && <span className="text-[var(--text-strong)] ml-1">合計 {yen(walletsQ.data?.total ?? 0)}</span>}
-          </h2>
-          <button
-            type="button"
-            onClick={() => openTool("okozukai")}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--dim)]"
-          >
-            お小遣い帳 <ExternalLink size={12} />
-          </button>
-        </div>
-        {wallets.length === 0 ? (
-          <p className="text-sm text-[var(--dim)]">
-            財布はまだありません。お小遣い帳で財布を作ると、ここに残高が出て、支出を財布から払えます。財布を選ばない支出も、お小遣い帳の「財布なし」に入ります。
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {wallets.map((w) => (
-              <li key={w.id} className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: w.color || BAR }}>
-                  <Wallet size={16} />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-bold text-[var(--text-strong)] truncate">{w.name}</span>
-                  <span className="block text-[11px] text-[var(--dim)]">今月 +{w.inc.toLocaleString("ja-JP")} / −{w.exp.toLocaleString("ja-JP")}</span>
-                </span>
-                <span className="font-dot text-sm text-[var(--text-strong)] shrink-0">
-                  {w.balance < 0 ? "−" : ""}{yen(Math.abs(w.balance))}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`${w.name}に入金`}
-                  onClick={() => setIncome(w)}
-                  className="rounded-full px-2.5 py-1 text-[11px] font-bold shrink-0"
-                  style={{ background: "var(--pill)", color: "var(--dim)" }}
-                >
-                  入金
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* 財布の残高（くわしくは「財布」タブ） */}
+      <button type="button" onClick={() => setTab("wallets")} className="hub-card p-4 w-full flex items-center gap-2.5 text-left">
+        <span className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: BAR }}>
+          <Wallet size={16} />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-bold text-[var(--text-strong)]">財布の合計残高</span>
+          <span className="block text-[11px] text-[var(--dim)]">
+            {wallets.length ? `財布${wallets.length}つ・入金や振替は「財布」「振替」タブで` : "「財布」タブで財布を作ると、支出を財布から払えます"}
+          </span>
+        </span>
+        <span className="text-sm font-bold text-[var(--text-strong)] shrink-0">{money(walletsQ.data?.total ?? 0)}</span>
+        <ChevronRight size={16} className="text-[var(--dim)] shrink-0" />
+      </button>
 
       {/* category summary */}
       <section className="hub-card p-4">
@@ -359,41 +359,7 @@ export function BudgetView({ settings, openTool }: { settings: Settings; openToo
           onClose={() => setEditing(null)}
         />
       )}
-      {income && (
-        <IncomeForm accent={accent} wallet={income} initialDate={selectedDate} onClose={() => setIncome(null)} />
-      )}
     </div>
-  );
-}
-
-function IncomeForm({ accent, wallet, initialDate, onClose }: { accent: string; wallet: WalletInfo; initialDate: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [date, setDate] = useState(initialDate);
-  const [amount, setAmount] = useState("");
-  const [memo, setMemo] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const save = useMutation({
-    mutationFn: () => api.addIncome({ walletId: wallet.id, date, amount: Math.floor(Number(amount)), memo }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["wallets"] }); onClose(); },
-    onError: (e) => setError(e instanceof Error ? e.message : "保存できませんでした"),
-  });
-  return (
-    <Sheet title={`${wallet.name}に入金`} onClose={onClose}>
-      <label className={labelCls} htmlFor="inc-date">日付</label>
-      <input id="inc-date" type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
-      <label className={labelCls} htmlFor="inc-amount">金額（円）</label>
-      <input id="inc-amount" className={inputCls} inputMode="numeric" placeholder="例：3000" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <label className={labelCls} htmlFor="inc-memo">メモ</label>
-      <input id="inc-memo" className={inputCls} placeholder="例：お小遣い" value={memo} onChange={(e) => setMemo(e.target.value)} />
-      <ErrorNote message={error} />
-      <PrimaryButton color={accent} disabled={save.isPending} onClick={() => {
-        const n = Number(amount);
-        if (!amount.trim() || !Number.isFinite(n) || n < 1) { setError("金額を入力してください"); return; }
-        save.mutate();
-      }}>
-        入金する
-      </PrimaryButton>
-    </Sheet>
   );
 }
 
@@ -411,7 +377,7 @@ function ExpenseForm({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  // カテゴリはお小遣い帳と共通（お小遣い帳の設定で並び替え・色の変更ができる）
+  // カテゴリは財布の記録と共通（「集計」タブの「カテゴリを編集」で並び替え・色の変更ができる）
   const catsQ = useQuery({ queryKey: ["categories"], queryFn: () => api.listCategories({}) });
   const CATEGORIES = (catsQ.data?.categories ?? []).map((c) => c.name);
   const [date, setDate] = useState(initial?.date ?? initialDate);
