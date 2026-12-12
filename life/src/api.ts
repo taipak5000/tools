@@ -190,7 +190,7 @@ export type Expense = {
   walletId: string | null; walletName: string | null; txId: string | null;
 };
 
-// ---------- お小遣い帳（okozukai/ と同じ localStorage を直接読み書きする） ----------
+// ---------- 財布の記録（以前のお小遣い帳と同じ localStorage の okozukai.v1 を直接読み書きする） ----------
 const OKO_KEY = "okozukai.v1";
 type OkoWallet = { id: string; name: string; color: string; inTotal: boolean; createdAt: string };
 type OkoTx = { id: string; walletId: string; amount: number; kind: "in" | "out" | "transfer" | "adjust"; memo?: string; at: string; categoryId?: string; transferId?: string };

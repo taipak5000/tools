@@ -1,5 +1,5 @@
 // 家計簿の財布・振替・グラフ・集計が使うデータ。
-// 以前のお小遣い帳（okozukai/）と同じ localStorage の "okozukai.v1" をそのまま読み書きするので、
+// 以前のお小遣い帳と同じ localStorage の "okozukai.v1" をそのまま読み書きするので、
 // これまでの財布と記録はそのまま引き継がれ、バックアップにも今まで通り入る。
 import { useSyncExternalStore } from "react";
 
