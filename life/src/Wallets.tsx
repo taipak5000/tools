@@ -368,8 +368,10 @@ export function TransferTab({ accent }: { accent: string }) {
   const d = useOko();
   const ws = d.wallets;
   const last = (d.settings.lastTransfer ?? {}) as { from?: string; to?: string };
-  const pickFrom = ws.some((w) => w.id === last.from) ? last.from! : ws[0]?.id ?? "";
-  const pickTo = ws.some((w) => w.id === last.to) && last.to !== pickFrom ? last.to! : ws.find((w) => w.id !== pickFrom)?.id ?? "";
+  // 前回の組み合わせがなければ、「財布なし」より普通の財布を先に選ぶ
+  const ordered = [...ws.filter((w) => w.id !== NO_WALLET_ID), ...ws.filter((w) => w.id === NO_WALLET_ID)];
+  const pickFrom = ws.some((w) => w.id === last.from) ? last.from! : ordered[0]?.id ?? "";
+  const pickTo = ws.some((w) => w.id === last.to) && last.to !== pickFrom ? last.to! : ordered.find((w) => w.id !== pickFrom)?.id ?? "";
   const [from, setFrom] = useState(pickFrom);
   const [to, setTo] = useState(pickTo);
   const [amount, setAmount] = useState("");
