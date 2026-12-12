@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Pill } from "lucide-react";
 import { kiroku, medStatusForDay, timingStatus, type MedStatus, type MediaInfo, type Shift } from "./kirokuStore";
 import { ErrorNote, PrimaryButton, inputCls, yen } from "./lib";
+import { migrateRecords } from "./api";
 
 const NEXT: Record<string, MedStatus | null> = { none: "taken", taken: "skipped", skipped: null };
 const LABEL: Record<string, string> = { none: "未記録", taken: "飲んだ", skipped: "飲まなかった" };
@@ -14,7 +15,14 @@ const STYLE: Record<string, { background: string; borderColor: string; color: st
 };
 
 export function useKirokuDay(date: string) {
-  return useQuery({ queryKey: ["kiroku", date], queryFn: () => kiroku.getDay(date) });
+  return useQuery({
+    queryKey: ["kiroku", date],
+    queryFn: async () => {
+      // 以前の日記の「記録」が残っていれば、先にきろくカレンダーの追加メモへ移してから読む
+      await migrateRecords().catch(() => { /* 移せなければ次の機会に */ });
+      return kiroku.getDay(date);
+    },
+  });
 }
 
 /** 服薬チェック（ホームと日記で共用） */
