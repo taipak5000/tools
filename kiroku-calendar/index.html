@@ -710,9 +710,19 @@ function applyTheme(settings) {
     delete document.documentElement.dataset.theme;
   }
 }
+// 選んだ色とモードを、ほかのツール（ライフホーム・お小遣い帳など）にも共有する（shared/theme.js が読む）
+function shareTheme(settings) {
+  try {
+    localStorage.setItem('tools:theme', JSON.stringify({
+      accentColor: isValidHexColor(settings && settings.accentColor) ? settings.accentColor : DEFAULT_ACCENT,
+      mode: (settings && settings.mode) || 'system',
+    }));
+  } catch (e) { /* 保存できなくても表示には影響しない */ }
+}
 async function initTheme() {
   const settings = await Store.getSettings();
   applyTheme(settings);
+  shareTheme(settings);
   return settings;
 }
 
@@ -751,6 +761,7 @@ async function updateThemeSettings(patch) {
   };
   await Store.putSettings(next);
   applyTheme(next);
+  shareTheme(next);
   await renderThemeSection();
 }
 async function renderThemeSection() {
@@ -2561,6 +2572,7 @@ document.getElementById('import-input').addEventListener('change', async (e) => 
     if (dataJson.settings) {
       await Store.putSettings(dataJson.settings);
       applyTheme(dataJson.settings);
+      shareTheme(dataJson.settings);
     }
     if (dataJson.features) {
       await Store.putFeatureSettings(dataJson.features);

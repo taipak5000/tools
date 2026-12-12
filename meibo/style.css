@@ -20,7 +20,7 @@
   --text-2: rgba(60, 60, 67, 0.6);
   --text-3: rgba(60, 60, 67, 0.3);
   --accent: #007aff;
-  --accent-tint: rgba(0, 122, 255, 0.12);
+  --accent-tint: var(--accent-soft, rgba(0, 122, 255, 0.12));
   --danger: #ff3b30;
   --success: #34c759;
   --warning: #ff9500;
@@ -35,14 +35,14 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-h: 50px;
+  --tabbar-h: 0px; /* 切り替えタブは上に移したので、下には何も置かない */
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.8, 0.2, 1, 0.8); /* out の逆で往復を対称に */
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #000000;
     --bg-elev: #1c1c1e;
     --bg-elev-2: #2c2c2e;
@@ -52,8 +52,6 @@
     --text: #ffffff;
     --text-2: rgba(235, 235, 245, 0.6);
     --text-3: rgba(235, 235, 245, 0.3);
-    --accent: #0a84ff;
-    --accent-tint: rgba(10, 132, 255, 0.2);
     --danger: #ff453a;
     --success: #30d158;
     --warning: #ff9f0a;
@@ -65,6 +63,28 @@
     --shadow-drag: 0 12px 32px rgba(0, 0, 0, 0.7);
   }
 }
+:root[data-theme="dark"] {
+    --bg: #000000;
+    --bg-elev: #1c1c1e;
+    --bg-elev-2: #2c2c2e;
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-2: rgba(120, 120, 128, 0.36);
+    --separator: rgba(84, 84, 88, 0.6);
+    --text: #ffffff;
+    --text-2: rgba(235, 235, 245, 0.6);
+    --text-3: rgba(235, 235, 245, 0.3);
+    --danger: #ff453a;
+    --success: #30d158;
+    --warning: #ff9f0a;
+    --material: rgba(28, 28, 30, 0.75);
+    --material-border: rgba(255, 255, 255, 0.1);
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow-sheet: 0 -8px 40px rgba(0, 0, 0, 0.6);
+    --shadow-card: none;
+    --shadow-drag: 0 12px 32px rgba(0, 0, 0, 0.7);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -299,24 +319,39 @@ svg { display: block; }
 .switch:checked::after { transform: translateX(20px); }
 .switch:active::after { width: 31px; }
 
-/* ---------- タブバー ---------- */
+/* ---------- 見出しと切り替えタブ（きろくカレンダーと同じ形） ---------- */
+.app-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(var(--safe-top) + 12px) 12px 4px 16px;
+}
+.app-title {
+  margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .01em;
+  display: flex; align-items: center; gap: 7px;
+}
+.app-logo { color: var(--accent); flex-shrink: 0; }
+.head-actions { display: flex; align-items: center; gap: 4px; }
+.head-actions .bar-btn { min-width: 40px; min-height: 40px; padding: 6px 8px; justify-content: center; }
+.head-actions .bar-btn-icon { width: 40px; border-radius: 50%; color: var(--text); }
+.head-actions .bar-btn-icon:hover { background: var(--fill); }
+/* 「編集」「＋」は名簿の画面のときだけ */
+#app:has(#view-people[hidden]) .head-actions { visibility: hidden; }
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  height: calc(var(--tabbar-h) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  display: flex; justify-content: space-around;
-  background: var(--material);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border-top: 1px solid var(--material-border);
+  display: flex; gap: 2px;
+  margin: 4px 16px 12px; padding: 2px;
+  background: rgba(118, 118, 128, .12);
+  border-radius: 9px;
 }
 .tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--text-2); font-size: 10px; font-weight: 500; letter-spacing: 0.01em;
-  transition: color 120ms, transform 120ms var(--ease-out);
+  flex: 1; padding: 6px 8px; border-radius: 7px;
+  font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap;
 }
-.tab:active { transform: scale(0.94); }
-.tab.active { color: var(--accent); }
+.tab.active { background: var(--bg-elev); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+/* 各画面の見出しは上の見出しとタブに任せる */
+.topbar { position: static; padding: 0 16px 8px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar::after { display: none; }
+.topbar .large-title, .topbar .topbar-row { display: none; }
+#view-groups .topbar, #view-settings .topbar { display: none; }
 
 /* ---------- シート（ボトムシート） ---------- */
 .scrim {
@@ -477,6 +512,8 @@ textarea::placeholder { color: var(--text-3); }
 @media (min-width: 720px) {
   .content, .topbar { padding-left: max(16px, calc((100% - 680px) / 2)); padding-right: max(16px, calc((100% - 680px) / 2)); }
   .chips-scroll { margin: 0; padding-left: 0; padding-right: 0; }
+  .app-head { max-width: 712px; margin: 0 auto; }
+  .tabbar { max-width: 680px; margin: 4px auto 12px; }
   .sheet { border-radius: var(--radius-lg); bottom: 24px; }
 }
 
@@ -486,7 +523,7 @@ textarea::placeholder { color: var(--text-3); }
   .sheet { transition: opacity 200ms ease; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .topbar, .tabbar, .alert { background: var(--bg-elev); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar, .alert { background: var(--bg-elev); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   .person, .group-list, .field-group { border: 1px solid var(--separator); }

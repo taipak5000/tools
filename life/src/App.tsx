@@ -18,6 +18,7 @@ import { DiaryView } from "./Diary";
 import { BudgetView } from "./Budget";
 import { MoreView } from "./More";
 import { NOTE_META, NotesView } from "./Notes";
+import { AttendanceView } from "./Attendance";
 import { anyTimerRunning } from "./Timer";
 import { TOOL_ALIAS, ToolFrames, ToolsView, toolById } from "./Tools";
 
@@ -77,6 +78,7 @@ export function App() {
       if (e.key !== "okozukai.v1") return;
       void queryClient.invalidateQueries({ queryKey: ["expenses"] });
       void queryClient.invalidateQueries({ queryKey: ["wallets"] });
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -154,63 +156,68 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* header */}
+      {/* header：きろくカレンダーと同じ形（左に名前、右に丸いアイコンボタン） */}
       <header className="sticky top-0 z-30 bg-[var(--bg)]/90 backdrop-blur pt-safe">
-        <div className="max-w-xl mx-auto px-4 py-2.5 flex items-center justify-between relative">
-          {view.kind === "note" ? (
-            <button
-              type="button"
-              aria-label="もどる"
-              onClick={() => goTab("home")}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--dim)]"
-            >
-              <ChevronLeft size={19} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label="メニュー"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--dim)]"
-            >
-              <Menu size={19} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => goTab("home")}
-            className="flex items-center gap-2 min-w-0"
-            aria-label="ホームへ"
-          >
-            {settings && (
-              <Avatar
-                name={settings.charName}
-                size={34}
-                variant={settings.birdColor}
-              />
+        <div className="max-w-xl mx-auto px-3 pt-3 pb-2 flex items-center justify-between gap-2 relative">
+          <div className="flex items-center gap-1 min-w-0">
+            {view.kind === "note" && (
+              <button
+                type="button"
+                aria-label="もどる"
+                onClick={() => goTab("home")}
+                className="hub-icon-btn -ml-1"
+              >
+                <ChevronLeft size={22} />
+              </button>
             )}
-            <span className="font-dot text-base text-[var(--text-strong)] truncate max-w-44">
-              {headerTitle}
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label="設定を開く"
-            onClick={() => goTab("more")}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--dim)]"
-          >
-            <Ellipsis size={19} />
-          </button>
+            <button
+              type="button"
+              onClick={() => goTab("home")}
+              className="flex items-center gap-2 min-w-0 px-1"
+              aria-label="ホームへ"
+            >
+              {settings && (
+                <Avatar
+                  name={settings.charName}
+                  size={28}
+                  variant={settings.birdColor}
+                />
+              )}
+              <span className="text-[21px] font-bold text-[var(--text-strong)] truncate">
+                {headerTitle}
+              </span>
+            </button>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {view.kind === "tab" && (
+              <button
+                type="button"
+                aria-label="メニュー"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="hub-icon-btn"
+              >
+                <Menu size={21} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="設定を開く"
+              onClick={() => goTab("more")}
+              className="hub-icon-btn"
+            >
+              <Ellipsis size={21} />
+            </button>
+          </div>
 
           {menuOpen && view.kind === "tab" && (
-            <div className="absolute left-4 top-full mt-1 w-52 hub-card p-2 z-40">
+            <div className="absolute right-3 top-full mt-1 w-52 hub-card shadow-lg p-1.5 z-40">
               {navItems.map((item) => (
                 <button
                   key={item.tab}
                   type="button"
                   onClick={() => goTab(item.tab)}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold text-[var(--text-strong)] active:bg-[var(--surface-soft)]"
+                  className="w-full text-left px-3 py-2.5 rounded-lg text-[15px] text-[var(--text-strong)] active:bg-[var(--surface-soft)]"
                 >
                   {item.label}
                 </button>
@@ -221,7 +228,7 @@ export function App() {
                   key={kind}
                   type="button"
                   onClick={() => goNote(kind)}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold text-[var(--text-strong)] active:bg-[var(--surface-soft)]"
+                  className="w-full text-left px-3 py-2.5 rounded-lg text-[15px] text-[var(--text-strong)] active:bg-[var(--surface-soft)]"
                 >
                   {NOTE_META[kind].title}
                 </button>
@@ -235,7 +242,7 @@ export function App() {
       <main
         className={`max-w-xl mx-auto px-4 pb-32 ${
           view.kind === "tab" && (view.tab === "home" || view.tab === "budget")
-            ? "dot-paper rounded-b-3xl"
+            ? "dot-paper"
             : ""
         }`}
       >
@@ -244,7 +251,9 @@ export function App() {
             読み込み中…
           </p>
         ) : view.kind === "note" ? (
-          <NotesView kind={view.note} accent={settings.colorHome} />
+          view.note === "attendance"
+            ? <AttendanceView accent={settings.colorHome} openTool={openTool} />
+            : <NotesView kind={view.note} accent={settings.colorHome} />
         ) : view.tab === "home" ? (
           <HomeView
             settings={settings}
@@ -284,7 +293,7 @@ export function App() {
       {/* bottom navigation */}
       <nav
         hidden={!!(tool && ownBar[tool])}
-        className="fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/95 backdrop-blur border-t border-[var(--border)] pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/90 backdrop-blur-xl border-t border-[var(--border)] pb-safe"
         aria-label="メインナビゲーション"
       >
         <div className="max-w-xl mx-auto grid grid-cols-5">
@@ -300,8 +309,8 @@ export function App() {
                 className="flex flex-col items-center gap-0.5 py-2 min-h-14"
                 style={{ color: active ? accentFor(item.tab) : "var(--dim)" }}
               >
-                <item.icon size={23} strokeWidth={active ? 2.4 : 1.8} />
-                <span className="text-[10px] font-bold">{item.label}</span>
+                <item.icon size={24} strokeWidth={active ? 2.3 : 1.8} />
+                <span className="text-[10px] font-medium">{item.label}</span>
               </button>
             );
           })}

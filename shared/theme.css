@@ -32,7 +32,6 @@ html:root body { font-family: var(--font); }
     --ink: #ffffff; --text: #ffffff;
     --muted: #98989f; --text-muted: #98989f;
     --line: #38383a; --border: #38383a;
-    --accent: #0a84ff; --accent-ink: #ffffff; --accent-dark: #0071e3; --accent-soft: rgba(10, 132, 255, 0.22);
     --danger: #ff453a;
   }
 }
@@ -43,7 +42,6 @@ html:root[data-theme="dark"] {
   --ink: #ffffff; --text: #ffffff;
   --muted: #98989f; --text-muted: #98989f;
   --line: #38383a; --border: #38383a;
-  --accent: #0a84ff; --accent-ink: #ffffff; --accent-dark: #0071e3; --accent-soft: rgba(10, 132, 255, 0.22);
   --danger: #ff453a;
 }
 
@@ -54,3 +52,13 @@ html.in-files header.topbar { display: none; }
 
 /* 外枠のパネルは装飾なしにし、中身だけを並べる（枠の入れ子を減らす） */
 html:root .panel { background: transparent; border: none; box-shadow: none; padding-left: 0; padding-right: 0; }
+
+/* 見出し：きろくカレンダーと同じく、21px の太字で左に置く */
+html:root .site-header h1,
+html:root header.top h1,
+html:root header.topbar h1 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  font-family: var(--font);
+}

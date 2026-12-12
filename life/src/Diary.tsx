@@ -24,9 +24,8 @@ todayStr,
 type Settings = ApiResponse<typeof api, "getSettings">;
 type DayData = ApiResponse<typeof api, "getDay">;
 type ScheduleItem = DayData["schedules"][number];
-type RecordItem = DayData["records"][number];
 
-type DiaryTab = "records" | "kiroku" | "journal" | "schedule" | "health" | "list";
+type DiaryTab = "kiroku" | "journal" | "schedule" | "health" | "list";
 
 const MOODS = ["とてもよい", "よい", "ふつう", "つかれた", "わるい"];
 
@@ -42,7 +41,7 @@ export function DiaryView({
   openTool: (id: string) => void;
 }) {
   const accent = settings.colorDiary;
-  const [tab, setTab] = useState<DiaryTab>("records");
+  const [tab, setTab] = useState<DiaryTab>("kiroku");
 
   const dayQ = useQuery({
     queryKey: ["day", date],
@@ -51,9 +50,8 @@ export function DiaryView({
   const day = dayQ.data;
 
   const tabs: { key: DiaryTab; label: string }[] = [
-    { key: "records", label: "記録" },
-    { key: "kiroku", label: "お薬・メモ" },
-    { key: "journal", label: "ジャーナル" },
+    { key: "kiroku", label: "記録" },
+    { key: "journal", label: "日記" },
     { key: "schedule", label: "予定" },
     { key: "health", label: "健康" },
     { key: "list", label: "日記一覧" },
@@ -99,7 +97,7 @@ export function DiaryView({
       </section>
 
       <div
-        className="flex rounded-full bg-[var(--surface)] border border-[var(--border)] p-1 mb-4 overflow-x-auto"
+        className="hub-tabs mb-4 overflow-x-auto"
         role="tablist"
         aria-label="日記タブ"
       >
@@ -109,25 +107,16 @@ export function DiaryView({
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className="flex-1 whitespace-nowrap rounded-full py-1.5 px-2 text-xs font-bold transition-colors"
-            style={
-              tab === t.key
-                ? { background: accent, color: "#fff" }
-                : { color: "var(--dim)" }
-            }
+            className="hub-tab"
           >
             {t.label}
             {t.key === "schedule" && day ? ` (${day.schedules.length})` : ""}
-            {t.key === "records" && day ? ` (${day.records.length})` : ""}
           </button>
         ))}
       </div>
 
       {dayQ.isPending && (
         <p className="text-sm text-[var(--dim)] text-center py-6">読み込み中…</p>
-      )}
-      {day && tab === "records" && (
-        <RecordsTab day={day} date={date} accent={accent} />
       )}
       {day && tab === "journal" && (
         <JournalTab day={day} date={date} accent={accent} />
@@ -223,179 +212,6 @@ function WeatherEditor({
         </Sheet>
       )}
     </>
-  );
-}
-
-// ---------- records ----------
-
-function RecordsTab({
-  day,
-  date,
-  accent,
-}: {
-  day: DayData;
-  date: string;
-  accent: string;
-}) {
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<RecordItem | null>(null);
-
-  const del = useMutation({
-    mutationFn: (id: number) => api.deleteRecord({ id }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["day", date] }),
-    onError: () => {},
-  });
-
-  return (
-    <section className="hub-card p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-mincho font-bold text-[var(--text-strong)]">
-          記録 {day.records.length}件
-        </h2>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-white"
-          style={{ background: accent }}
-        >
-          <Plus size={13} /> 記録する
-        </button>
-      </div>
-      {day.records.length === 0 ? (
-        <p className="text-sm text-[var(--dim)]">
-          この日の記録はまだありません。
-        </p>
-      ) : (
-        <ol className="relative border-l-2 ml-2 space-y-4" style={{ borderColor: accent }}>
-          {day.records.map((r) => (
-            <li key={r.id} className="relative pl-5">
-              <span
-                className="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full border-2 border-white"
-                style={{ background: accent }}
-                aria-hidden
-              />
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  {r.timeLabel && (
-                    <p className="font-dot text-xs text-[var(--dim)]">{r.timeLabel}</p>
-                  )}
-                  <p className="text-sm font-medium text-[var(--text-strong)] break-words">
-                    {r.text}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="記録を編集"
-                  onClick={() => setEditing(r)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--dim)] shrink-0"
-                >
-                  <Pencil size={15} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="記録を削除"
-                  onClick={() => del.mutate(r.id)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--dim)] shrink-0"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      {adding && (
-        <RecordForm date={date} accent={accent} onClose={() => setAdding(false)} />
-      )}
-      {editing && (
-        <RecordForm
-          date={date}
-          accent={accent}
-          initial={editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </section>
-  );
-}
-
-function RecordForm({
-  date,
-  accent,
-  initial,
-  onClose,
-}: {
-  date: string;
-  accent: string;
-  initial?: RecordItem;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [timeLabel, setTimeLabel] = useState(initial?.timeLabel ?? "");
-  const [text, setText] = useState(initial?.text ?? "");
-  const [error, setError] = useState<string | null>(null);
-
-  const save = useMutation({
-    mutationFn: async () =>
-      initial
-        ? await api.updateRecord({
-            id: initial.id,
-            timeLabel: timeLabel.trim(),
-            text: text.trim(),
-          })
-        : await api.addRecord({
-            date,
-            timeLabel: timeLabel.trim(),
-            text: text.trim(),
-          }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["day", date] });
-      onClose();
-    },
-    onError: (e) =>
-      setError(e instanceof Error ? e.message : "保存できませんでした"),
-  });
-
-  return (
-    <Sheet title={initial ? "記録を編集" : "記録を追加"} onClose={onClose}>
-      <label className={labelCls} htmlFor="rec-time">
-        時刻
-      </label>
-      <input
-        id="rec-time"
-        className={inputCls}
-        {...FIELDS.addRecord.timeLabel} {...FIELDS.updateRecord.timeLabel}
-        value={timeLabel}
-        onChange={(e) => setTimeLabel(e.target.value)}
-        placeholder="07:30 や 09:00-11:00"
-      />
-      <label className={labelCls} htmlFor="rec-text">
-        内容
-      </label>
-      <input
-        id="rec-text"
-        className={inputCls}
-        {...FIELDS.addRecord.text} {...FIELDS.updateRecord.text}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="例：起床"
-      />
-      <ErrorNote message={error} />
-      <PrimaryButton
-        color={accent}
-        disabled={save.isPending}
-        onClick={() => {
-          if (!text.trim()) {
-            setError("内容を入力してください");
-            return;
-          }
-          save.mutate();
-        }}
-      >
-        保存する
-      </PrimaryButton>
-    </Sheet>
   );
 }
 

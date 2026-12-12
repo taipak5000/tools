@@ -239,7 +239,7 @@ export function HomeView({
           />
         )}
         {/* date / time, top-right */}
-        <p className="absolute right-3 top-3 z-0 font-dot text-sm text-white text-right leading-tight [text-shadow:0_1px_4px_rgba(20,30,50,0.55)]">
+        <p className="absolute right-3 top-3 z-0 font-pixel text-sm text-white text-right leading-tight [text-shadow:0_1px_4px_rgba(20,30,50,0.55)]">
           {formatJPDate(today)}
           <br />
           {ampm} {timeStr}

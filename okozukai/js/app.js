@@ -297,7 +297,8 @@
   $('#screen').addEventListener('scroll', (e) => { $('#nav').classList.toggle('is-scrolled', e.target.scrollTop > 4); }, { passive: true });
 
   function setNav({ left = '', title = '', right = '' }) {
-    $('#nav').innerHTML = `<div class="nav-inner"><div class="nav-left">${left}</div><div class="nav-title">${title}</div><div class="nav-right">${right}</div></div>`;
+    $('#app').classList.remove('has-tabs');
+    $('#nav').innerHTML = `<div class="nav-inner${left ? ' has-left' : ''}"><div class="nav-left">${left}</div><div class="nav-title">${title}</div><div class="nav-right">${right}</div></div>`;
   }
   const backBtn = (label, fallback) => `<button class="nav-btn back" data-back="${esc(fallback || '#/')}">${I.back}<span>${esc(label)}</span></button>`;
   $('#nav').addEventListener('click', (e) => {
@@ -305,18 +306,27 @@
     if (b) back(b.dataset.back);
   });
 
+  // 切り替えタブ：きろくカレンダーと同じく、見出しの下に横並びの切り替えを置く
   function tabbar(active) {
     const tabs = [
-      ['home', '#/', I.walletTab, '財布'],
-      ['transfer', '#/transfer', I.transferTab, '振替'],
-      ['chart', '#/chart', I.chartTab, 'グラフ'],
-      ['summary', '#/summary', I.pieTab, '集計'],
-      ['settings', '#/settings', I.settingsTab, '設定'],
+      ['home', '#/', '財布'],
+      ['transfer', '#/transfer', '振替'],
+      ['chart', '#/chart', 'グラフ'],
+      ['summary', '#/summary', '集計'],
+      ['settings', '#/settings', '設定'],
     ];
-    $('#bottombar').innerHTML = `<div class="tabbar">${tabs.map(([k, h, ic, l]) => `<a class="tab ${k === active ? 'active' : ''}" href="${h}" data-tab="${k}">${ic}<span>${l}</span></a>`).join('')}</div>`;
+    const title = $('#nav .nav-title');
+    if (title) title.innerHTML = `<span class="app-title">${I.walletTab.replace('<svg', '<svg class="app-logo" aria-hidden="true"')}お小遣い帳</span>`;
+    const bar = document.createElement('div');
+    bar.className = 'mode-tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.innerHTML = tabs.map(([k, h, l]) => `<a class="mode-tab ${k === active ? 'active' : ''}" role="tab" aria-selected="${k === active}" href="${h}" data-tab="${k}">${l}</a>`).join('');
+    $('#nav').appendChild(bar);
+    $('#app').classList.add('has-tabs');
+    $('#bottombar').innerHTML = '';
   }
   // タブ切替は履歴を積まない
-  $('#bottombar').addEventListener('click', (e) => {
+  $('#nav').addEventListener('click', (e) => {
     const a = e.target.closest('a[data-tab]');
     if (!a) return;
     e.preventDefault();
@@ -332,7 +342,7 @@
   const SCREENS = {};
 
   SCREENS.home = () => {
-    setNav({ left: store.tx.length ? `<button class="nav-btn" data-act="search" aria-label="検索">${I.search}</button>` : '', title: 'お小遣い帳', right: store.wallets.length ? '<a class="nav-btn" href="#/edit">編集</a>' : '' });
+    setNav({ title: 'お小遣い帳', right: (store.tx.length ? `<button class="nav-btn icon" data-act="search" aria-label="検索">${I.search}</button>` : '') + (store.wallets.length ? '<a class="nav-btn" href="#/edit">編集</a>' : '') });
     tabbar('home');
     const now = new Date();
     const inIds = store.wallets.filter((w) => w.inTotal).map((w) => w.id);

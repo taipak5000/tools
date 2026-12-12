@@ -13,14 +13,17 @@
   --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #000000; --card: #636366; --label: #FFFFFF; --sub: #98989F; --fill: rgba(118, 118, 128, 0.24); --accent: #0A84FF; }
+  :root:not([data-theme="light"]) { --bg: #000000; --card: #636366; --label: #FFFFFF; --sub: #98989F; --fill: rgba(118, 118, 128, 0.24); }
 }
+:root[data-theme="dark"] { --bg: #000000; --card: #636366; --label: #FFFFFF; --sub: #98989F; --fill: rgba(118, 118, 128, 0.24); color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--label); font-family: var(--font); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; overflow: hidden; }
-header { flex: none; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); }
+header { flex: none; padding: calc(10px + env(safe-area-inset-top)) 16px 8px; background: var(--bg); }
 header .inner { max-width: 760px; margin: 0 auto; }
-h1 { font-size: 28px; margin: 4px 0 10px; }
+/* 見出し：きろくカレンダーと同じく 21px の太字・左にアイコン */
+h1 { font-size: 21px; font-weight: 700; letter-spacing: .01em; margin: 6px 0 10px; display: flex; align-items: center; gap: 7px; }
+.app-logo { color: var(--accent); flex-shrink: 0; }
 .seg { display: flex; padding: 2px; border-radius: 9px; background: var(--fill); }
 .seg button {
   flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--label);
@@ -33,10 +36,13 @@ main { flex: 1; position: relative; }
 main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
 main iframe[hidden] { display: none; }
 </style>
+<!-- きろくカレンダーで選んだアクセント色・ライト／ダークを共有する -->
+<script src="../shared/theme.js"></script>
 </head>
 <body>
 <header>
   <div class="inner">
+    <h1><svg class="app-logo" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>ファイル変換</h1>
     <div class="seg" role="tablist" aria-label="機能">
       <button role="tab" data-tab="pdf">PDF結合</button>
       <button role="tab" data-tab="upscale">画像サイズ拡大</button>

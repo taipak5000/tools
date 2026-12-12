@@ -22,7 +22,6 @@ yen,
 type Settings = ApiResponse<typeof api, "getSettings">;
 type Expense = ApiResponse<typeof api, "listExpenses">["expenses"][number];
 
-const CATEGORIES = ["食費", "外食費", "交通", "日用品", "交際", "趣味", "その他"];
 const BAR = "#bd8593"; // dusty brownish pink
 
 type WalletInfo = ApiResponse<typeof api, "listWallets">["wallets"][number];
@@ -152,7 +151,7 @@ export function BudgetView({ settings, openTool }: { settings: Settings; openToo
         </div>
         {wallets.length === 0 ? (
           <p className="text-sm text-[var(--dim)]">
-            財布はまだありません。お小遣い帳で財布を作ると、ここに残高が出て、支出を財布から払えます。
+            財布はまだありません。お小遣い帳で財布を作ると、ここに残高が出て、支出を財布から払えます。財布を選ばない支出も、お小遣い帳の「財布なし」に入ります。
           </p>
         ) : (
           <ul className="space-y-2">
@@ -412,6 +411,9 @@ function ExpenseForm({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  // カテゴリはお小遣い帳と共通（お小遣い帳の設定で並び替え・色の変更ができる）
+  const catsQ = useQuery({ queryKey: ["categories"], queryFn: () => api.listCategories({}) });
+  const CATEGORIES = (catsQ.data?.categories ?? []).map((c) => c.name);
   const [date, setDate] = useState(initial?.date ?? initialDate);
   const [category, setCategory] = useState(initial?.category ?? "食費");
   const [amount, setAmount] = useState(
@@ -457,6 +459,7 @@ function ExpenseForm({
       if (walletId) { try { localStorage.setItem(LAST_WALLET_KEY, walletId); } catch { /* noop */ } }
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
       queryClient.invalidateQueries({ queryKey: ["wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
       onClose();
     },
     onError: (e) =>
@@ -527,15 +530,11 @@ function ExpenseForm({
         inputMode="numeric"
         placeholder="例：1200"
       />
-      {(wallets.length > 0 || initial?.walletId) && (
-        <>
-          <label className={labelCls} htmlFor="exp-wallet">支払った財布</label>
-          <select id="exp-wallet" className={inputCls} value={walletId} onChange={(e) => { setTouched(true); setWalletId(e.target.value); }}>
-            <option value="">財布なし（家計簿だけに記録）</option>
-            {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}（残高 {yen(w.balance)}）</option>)}
-          </select>
-        </>
-      )}
+      <label className={labelCls} htmlFor="exp-wallet">支払った財布</label>
+      <select id="exp-wallet" className={inputCls} value={walletId} onChange={(e) => { setTouched(true); setWalletId(e.target.value); }}>
+        <option value="">財布なし</option>
+        {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}（残高 {yen(w.balance)}）</option>)}
+      </select>
       <label className={labelCls} htmlFor="exp-memo">
         内容・メモ
       </label>

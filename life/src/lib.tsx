@@ -129,33 +129,33 @@ export function Sheet({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] p-5 pb-safe"
+        className="w-full sm:max-w-[520px] max-h-[88vh] overflow-y-auto rounded-t-[20px] sm:rounded-[14px] bg-[var(--surface)] pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-[var(--text-strong)]">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--surface)]">
+          <h2 className="text-[17px] font-bold text-[var(--text-strong)]">
             {title}
           </h2>
           <button
             type="button"
             aria-label="閉じる"
             onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--pill)] text-[var(--dim)]"
+            className="w-9 h-9 -mr-2 flex items-center justify-center rounded-full text-[var(--dim)]"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
-        {children}
+        <div className="px-5 pt-4 pb-6">{children}</div>
       </div>
     </div>
   );
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-sm text-[var(--text-strong)] outline-none focus:border-[var(--accent)]";
+  "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-[15px] text-[var(--text-strong)] outline-none focus:border-[var(--accent)]";
 
 export const labelCls =
-  "block text-xs font-bold text-[var(--dim)] mb-1 mt-3 first:mt-0";
+  "block text-[13px] font-semibold text-[var(--dim)] mb-1.5 mt-4 first:mt-0";
 
 export function PrimaryButton({
   children,
@@ -173,8 +173,8 @@ export function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full rounded-full py-2.5 text-sm font-bold text-white disabled:opacity-50 mt-4"
-      style={{ background: color ?? "var(--text-strong)" }}
+      className="w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-50 mt-4"
+      style={{ background: color ?? "var(--accent)" }}
     >
       {children}
     </button>

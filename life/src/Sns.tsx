@@ -46,7 +46,7 @@ export function SnsView({ settings, openTool }: { settings: Settings; openTool: 
   return (
     <div>
       <div
-        className="flex rounded-full bg-[var(--surface)] border border-[var(--border)] p-1 mb-4"
+        className="hub-tabs mb-4"
         role="tablist"
         aria-label="SNSタブ"
       >
@@ -56,12 +56,7 @@ export function SnsView({ settings, openTool }: { settings: Settings; openTool: 
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className="flex-1 rounded-full py-1.5 text-xs font-bold transition-colors"
-            style={
-              tab === t.key
-                ? { background: accent, color: "#fff" }
-                : { color: "var(--dim)" }
-            }
+            className="hub-tab"
           >
             {t.label}
           </button>
@@ -499,7 +494,7 @@ function Bookmarks({ accent, openTool }: { accent: string; openTool: (id: string
           className="rounded-full px-3 py-1.5 text-xs font-bold"
           style={
             genre === ""
-              ? { background: "#2f3338", color: "#fff" }
+              ? { background: "var(--accent)", color: "#fff" }
               : { background: "var(--surface)", color: "var(--dim)", border: "1px solid var(--border)" }
           }
         >
@@ -513,7 +508,7 @@ function Bookmarks({ accent, openTool }: { accent: string; openTool: (id: string
             className="rounded-full px-3 py-1.5 text-xs font-bold"
             style={
               genre === g
-                ? { background: "#2f3338", color: "#fff" }
+                ? { background: "var(--accent)", color: "#fff" }
                 : { background: "var(--surface)", color: "var(--dim)", border: "1px solid var(--border)" }
             }
           >

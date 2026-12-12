@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
 <link rel="apple-touch-icon" href="./icons/icon-180.png" />
 
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f7" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,13 +19,15 @@
 <meta name="apple-mobile-web-app-title" content="おとくチェック" />
 
 <link rel="stylesheet" href="./style.css" />
+<!-- きろくカレンダーで選んだアクセント色・ライト／ダークを共有する -->
+<script src="../shared/theme.js"></script>
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar">
-    <h1>おとくチェック</h1>
+    <h1><svg class="app-logo" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg>おとくチェック</h1>
     <button type="button" class="icon-btn" id="historyOpenBtn" aria-label="履歴を開く" aria-haspopup="dialog">
-      <span aria-hidden="true">🕘</span>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
     </button>
   </header>
 

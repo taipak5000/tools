@@ -25,9 +25,10 @@ import type { NoteKind } from "./Home";
 
 type Settings = ApiResponse<typeof api, "getSettings">;
 
+// 先頭の "" は「きろくカレンダーで選んだ色に合わせる」
 const COLOR_PRESETS = [
-  "#7d9bb5", "#6aa6c9", "#8a7ba6", "#b57d88", "#7db87d",
-  "#e0a458", "#c96f6f", "#5f83a3", "#a5855f", "#43484f",
+  "", "#2f7a6f", "#3568b0", "#6b5ca5", "#b8567e",
+  "#a8623c", "#2e6b3e", "#4a5568", "#8a7a1f",
 ];
 
 export function MoreView({
@@ -218,7 +219,7 @@ export function MoreView({
           テーマカラー
         </h2>
         <p className="text-[11px] text-[var(--dim)] mb-3">
-          画面ごとに色を変えられます。
+          ふだんはきろくカレンダーの設定で選んだ色になります。画面ごとに変えることもできます。
         </p>
         <div className="space-y-4">
           {colorRows.map((row) => (
@@ -231,24 +232,27 @@ export function MoreView({
                   <button
                     key={c}
                     type="button"
-                    aria-label={`${row.label}の色を${c}にする`}
+                    aria-label={c ? `${row.label}の色を${c}にする` : `${row.label}の色をきろくカレンダーと同じにする`}
+                    title={c ? undefined : "きろくカレンダーと同じ"}
                     onClick={() => setColor(row.key, c)}
-                    className="w-9 h-9 rounded-full shrink-0"
+                    className="w-9 h-9 rounded-full shrink-0 text-[10px] font-bold text-white"
                     style={{
-                      background: c,
+                      background: c || "var(--accent)",
                       outline:
-                        row.value === c
+                        (c ? row.value === c : row.value === "var(--accent)")
                           ? "3px solid var(--text-strong)"
                           : "1px solid var(--border)",
                       outlineOffset: 2,
                     }}
-                  />
+                  >
+                    {c ? null : "共通"}
+                  </button>
                 ))}
                 <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--dim)]">
                   <input
                     type="color"
                     aria-label={`${row.label}の色を自由に選ぶ`}
-                    value={row.value}
+                    value={row.value.startsWith("#") ? row.value : "#007aff"}
                     onChange={(e) => setColor(row.key, e.target.value)}
                     className="w-9 h-9 rounded-full overflow-hidden cursor-pointer bg-transparent"
                   />
@@ -267,7 +271,7 @@ export function MoreView({
             { kind: "list" as NoteKind, icon: ListChecks, title: "リスト", sub: "マイリストや買い物リスト" },
             { kind: "review" as NoteKind, icon: Sparkles, title: "作品感想ノート", sub: "作品の感想を書くノート" },
             { kind: "travel" as NoteKind, icon: Plane, title: "旅行メモ", sub: "旅のしおりや予定" },
-            { kind: "attendance" as NoteKind, icon: Briefcase, title: "勤怠", sub: "出勤・退勤の打刻" },
+            { kind: "attendance" as NoteKind, icon: Briefcase, title: "勤怠", sub: "出勤・退勤の打刻（きろくカレンダーのお仕事に入ります）" },
           ]
         ).map((item) => (
           <button

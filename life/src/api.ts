@@ -32,11 +32,20 @@ const DEFAULTS: Record<string, string> = {
   snsName: "マイッター",
   profileIntro: "",
   avatarKey: "",
-  colorHome: "#7d9bb5",
-  colorSns: "#6aa6c9",
-  colorDiary: "#8a7ba6",
-  colorBudget: "#b57d88",
+  // 画面ごとの色は、何も選んでいなければきろくカレンダーで選んだアクセント色（var(--accent)）に合わせる
+  colorHome: "",
+  colorSns: "",
+  colorDiary: "",
+  colorBudget: "",
 };
+/** 以前の初期色のまま変えていなかった場合も、共通のアクセント色に合わせる */
+const OLD_DEFAULT_COLORS = new Set(["#7d9bb5", "#6aa6c9", "#8a7ba6", "#b57d88"]);
+const THEME_ACCENT = "var(--accent)";
+function themeColor(v: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(v) && !OLD_DEFAULT_COLORS.has(v.toLowerCase()) ? v : THEME_ACCENT;
+}
+
+import { kiroku } from "./kirokuStore";
 
 // ---------- IndexedDB ----------
 const DB_NAME = "mairaihuhomu";
@@ -159,10 +168,10 @@ async function loadSettings(): Promise<SettingsOut> {
     snsName: get("snsName"),
     profileIntro: get("profileIntro"),
     avatarUrl: await blobUrl(get("avatarKey")),
-    colorHome: get("colorHome"),
-    colorSns: get("colorSns"),
-    colorDiary: get("colorDiary"),
-    colorBudget: get("colorBudget"),
+    colorHome: themeColor(get("colorHome")),
+    colorSns: themeColor(get("colorSns")),
+    colorDiary: themeColor(get("colorDiary")),
+    colorBudget: themeColor(get("colorBudget")),
   };
 }
 async function setSetting(key: string, value: string) {
@@ -222,6 +231,60 @@ function dateToAt(date: string, prevAt?: string): string {
   const at = localDate(now.toISOString()) === date ? now : new Date(y!, m! - 1, d!, 12, 0, 0);
   return at.toISOString();
 }
+
+// 財布を選ばずに記録した支出の入れ先。合計残高には含めない
+const NO_WALLET_ID = "life-no-wallet";
+function okoNoWallet(st: OkoStore): string {
+  if (!st.wallets.some((w) => w.id === NO_WALLET_ID)) {
+    st.wallets.push({ id: NO_WALLET_ID, name: "財布なし（家計簿の記録）", color: "#8e8e93", inTotal: false, createdAt: new Date().toISOString() });
+  }
+  return NO_WALLET_ID;
+}
+// 以前の家計簿だけの支出（IndexedDB の expenses）を、お小遣い帳の「財布なし」へ一度だけ移す。
+// 記録のIDを固定にしているので、途中で止まっても二重には入らない。移した元の行は _moved に残す
+let migrating: Promise<void> | null = null;
+function migrateExpenses(): Promise<void> {
+  if (!migrating) migrating = (async () => {
+    const t = await table("expenses");
+    if (t.rows.length === 0) return;
+    const st = okoLoad();
+    const have = new Set(st.tx.map((x) => x.id));
+    for (const r of t.rows as (Row & { date: string; category: string; amount: number; memo: string; createdAt?: string })[]) {
+      const id = `life-exp-${r.id}`;
+      if (have.has(id)) continue;
+      st.tx.push({ id, walletId: okoNoWallet(st), amount: -Math.round(Number(r.amount) || 0), kind: "out", memo: String(r.memo ?? ""), at: dateToAt(String(r.date)), categoryId: okoCategoryId(st, String(r.category || "その他")) });
+    }
+    okoSave(st);
+    await keepMoved("expenses", t.rows);
+    t.rows = [];
+    await save("expenses");
+  })().finally(() => { migrating = null; });
+  return migrating;
+}
+// 以前の日記の「記録」（dayRecords）を、きろくカレンダーのその日の追加メモへ一度だけ移す
+let movingRecords: Promise<void> | null = null;
+export function migrateRecords(): Promise<void> {
+  if (!movingRecords) movingRecords = (async () => {
+    const t = await table("dayRecords");
+    if (t.rows.length === 0) return;
+    const items = (t.rows as (Row & { date: string; timeLabel?: string; text: string; createdAt?: string })[]).map((r) => ({
+      date: String(r.date), id: `life-rec-${r.id}`,
+      text: [String(r.timeLabel ?? "").trim(), String(r.text ?? "")].filter(Boolean).join("　"),
+      createdAt: r.createdAt ? new Date(r.createdAt).getTime() : Date.now(),
+    }));
+    await kiroku.importNotes(items);
+    await keepMoved("dayRecords", t.rows);
+    t.rows = [];
+    await save("dayRecords");
+  })().finally(() => { movingRecords = null; });
+  return movingRecords;
+}
+/** 別のツールへ移した行の控え（バックアップにも含まれる） */
+async function keepMoved(name: string, list: Row[]) {
+  const key = `_moved_${name}`;
+  const prev = (await idb<Row[] | undefined>("tables", "readonly", (s) => s.get(key))) ?? [];
+  await idb("tables", "readwrite", (s) => s.put([...prev, ...list], key));
+}
 function okoExpenses(month: string): Expense[] {
   const st = okoLoad();
   const out: Expense[] = [];
@@ -233,7 +296,8 @@ function okoExpenses(month: string): Expense[] {
     out.push({
       id: -(i + 1), date, amount: -t.amount, memo: t.memo ?? "",
       category: st.categories.find((c) => c.id === t.categoryId)?.name ?? "その他",
-      walletId: t.walletId, walletName: w?.name ?? "（削除された財布）", txId: t.id,
+      walletId: t.walletId === NO_WALLET_ID ? null : t.walletId,
+      walletName: t.walletId === NO_WALLET_ID ? null : (w?.name ?? "（削除された財布）"), txId: t.id,
     });
   });
   return out;
@@ -293,6 +357,7 @@ export const api = {
 
   // ---------- diary ----------
   async getDay(args: { date: string }) {
+    await migrateRecords().catch(() => { /* きろくカレンダー側に書けなければ次の機会に */ });
     const d = args.date;
     const schedules = (await rows<Schedule>("schedules")).filter((r) => r.date === d).sort((a, b) => cmp(a.time, b.time) || a.id - b.id).map(sched);
     const records: DayRecord[] = (await rows<DayRecord>("dayRecords")).filter((r) => r.date === d)
@@ -407,64 +472,47 @@ export const api = {
   },
 
   // ---------- budget ----------
+  // 家計簿の支出はすべてお小遣い帳（okozukai.v1）に入る。財布を選ばない支出は「財布なし」の財布
+  //（合計に含めない）に入れるので、お小遣い帳の集計・検索にもそのまま出る。
   async listExpenses(args: { month: string }): Promise<{ expenses: Expense[] }> {
-    const own: Expense[] = (await rows<Expense>("expenses"))
-      .filter((r) => r.date.startsWith(args.month + "-"))
-      .map((r) => ({ id: r.id, date: r.date, category: r.category, amount: r.amount, memo: r.memo, walletId: null, walletName: null, txId: null }));
-    const list = [...own, ...okoExpenses(args.month)].sort((a, b) => cmp(a.date, b.date) || a.id - b.id);
+    await migrateExpenses();
+    const list = okoExpenses(args.month).sort((a, b) => cmp(a.date, b.date) || a.id - b.id);
     return { expenses: list };
+  },
+  /** お小遣い帳のカテゴリ（家計簿の記録フォームで選ぶ） */
+  async listCategories(_: Record<string, never>): Promise<{ categories: { id: string; name: string; color: string }[] }> {
+    return { categories: okoLoad().categories.map((c) => ({ id: c.id, name: c.name, color: c.color })) };
   },
   async addExpense(args: { date: string; category: string; amount: number; memo?: string; walletId?: string | null }): Promise<{ id: number }> {
     if (!(args.amount >= 1)) throw new Error("金額を入れてください");
-    if (args.walletId) {
-      const st = okoLoad();
-      if (!st.wallets.some((w) => w.id === args.walletId)) throw new Error("財布が見つかりません");
-      st.tx.push({ id: uid(), walletId: args.walletId, amount: -Math.round(args.amount), kind: "out", memo: (args.memo ?? "").trim(), at: dateToAt(args.date), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
-      okoSave(st);
-      return { id: -1 };
-    }
-    return { id: await insert("expenses", { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: (args.memo ?? "").trim(), createdAt: nowIso() }) };
+    const st = okoLoad();
+    const walletId = args.walletId || okoNoWallet(st);
+    if (!st.wallets.some((w) => w.id === walletId)) throw new Error("財布が見つかりません");
+    st.tx.push({ id: uid(), walletId, amount: -Math.round(args.amount), kind: "out", memo: (args.memo ?? "").trim(), at: dateToAt(args.date), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
+    okoSave(st);
+    return { id: -1 };
   },
   async updateExpense(args: { id: number; txId?: string | null; date: string; category: string; amount: number; memo: string; walletId?: string | null }): Promise<Ok> {
     if (!(args.amount >= 1)) throw new Error("金額を入れてください");
-    const wallet = args.walletId ?? null;
-    if (args.txId) {
-      const st = okoLoad();
-      const t = st.tx.find((x) => x.id === args.txId);
-      if (!t) throw new Error("お小遣い帳の記録が見つかりません");
-      if (wallet) {
-        Object.assign(t, { walletId: wallet, amount: -Math.round(args.amount), memo: args.memo.trim(), at: dateToAt(args.date, t.at), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
-        okoSave(st);
-        return OK;
-      }
-      // 財布から「財布なし」に変えたら、お小遣い帳から家計簿だけの記録へ移す
-      st.tx = st.tx.filter((x) => x.id !== args.txId);
-      okoSave(st);
-      await insert("expenses", { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: args.memo.trim(), createdAt: nowIso() });
-      return OK;
-    }
-    if (wallet) {
-      await remove("expenses", args.id);
-      await api.addExpense({ ...args, walletId: wallet });
-      return OK;
-    }
-    await update("expenses", args.id, { date: args.date, category: args.category.trim(), amount: Math.round(args.amount), memo: args.memo.trim() });
+    const st = okoLoad();
+    const t = st.tx.find((x) => x.id === args.txId);
+    if (!t) throw new Error("お小遣い帳の記録が見つかりません");
+    const walletId = args.walletId || okoNoWallet(st);
+    Object.assign(t, { walletId, amount: -Math.round(args.amount), memo: args.memo.trim(), at: dateToAt(args.date, t.at), categoryId: okoCategoryId(st, args.category.trim() || "その他") });
+    okoSave(st);
     return OK;
   },
   async deleteExpense(args: { id: number; txId?: string | null }): Promise<Ok> {
-    if (args.txId) {
-      const st = okoLoad();
-      st.tx = st.tx.filter((x) => x.id !== args.txId);
-      okoSave(st);
-      return OK;
-    }
-    await remove("expenses", args.id);
+    const st = okoLoad();
+    st.tx = st.tx.filter((x) => x.id !== args.txId);
+    okoSave(st);
     return OK;
   },
   /** お小遣い帳の財布と残高、今月の入出金 */
   async listWallets(args: { month: string }) {
+    await migrateExpenses();
     const st = okoLoad();
-    const wallets = st.wallets.map((w) => {
+    const wallets = st.wallets.filter((w) => w.id !== NO_WALLET_ID).map((w) => {
       let inc = 0, exp = 0, balance = 0;
       for (const t of st.tx) {
         if (t.walletId !== w.id) continue;
