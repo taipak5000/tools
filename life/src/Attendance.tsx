@@ -54,6 +54,8 @@ export function AttendanceView({ accent, openTool }: { accent: string; openTool:
       const j = jobs.find((x) => x.id === c.jobId);
       if (!j) throw new Error("出勤した勤務先が見つかりません");
       const end = nowHM();
+      // 出勤と同じ日・同じ分の退勤は日またぎ（24時間）と区別できないので、記録せずに出勤中のままにする
+      if (end === c.start && c.date === todayStr()) throw new Error("出勤と同じ時刻です。1分以上たってから退勤を打刻してください（間違えて出勤した場合は「出勤を取り消す」）");
       await kiroku.addShift(c.date, j, c.start, end, Number(breakMin) || 0);
       setClockSaved(null);
       const h = computeShiftHours(c.start, end, Number(breakMin) || 0);
